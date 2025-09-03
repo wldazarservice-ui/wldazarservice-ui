@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useMemo } from 'react';
-// Importations Firebase complètes (App, Auth, Firestore)
 import { initializeApp } from "firebase/app";
 import { 
   getFirestore, collection, onSnapshot, addDoc, doc, 
@@ -10,17 +9,15 @@ import {
   signInWithEmailAndPassword, signOut 
 } from "firebase/auth";
 
-
-// --- CONFIGURATION FIREBASE SÉCURISÉE ---
-// Le code utilise les variables d'environnement pour le déploiement, 
-// avec des valeurs de secours pour le développement local.
+// --- VOTRE CONFIGURATION FIREBASE PERSONNELLE ---
+// C'est le bloc que vous m'avez fourni, il est maintenant intégré.
 const firebaseConfig = {
-  apiKey: process.env.REACT_APP_FIREBASE_API_KEY || "AIzaSyA2aEDgteabQOKBZCSGDiNpsMN22gS-C7g",
-  authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN || "agricontent-pro.firebaseapp.com",
-  projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID || "agricontent-pro",
-  storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET || "agricontent-pro.firebasestorage.app",
-  messagingSenderId: process.env.REACT_APP_FIREBASE_MESSAGING_SENDER_ID || "856434853022",
-  appId: process.env.REACT_APP_FIREBASE_APP_ID || "1:856434853022:web:6447649cf778f80a0d278f"
+    apiKey: "AIzaSyA2aEDgteabQOKBZCSGDiNpsMN22gS-C7g",
+    authDomain: "agricontent-pro.firebaseapp.com",
+    projectId: "agricontent-pro",
+    storageBucket: "agricontent-pro.firebasestorage.app",
+    messagingSenderId: "856434853022",
+    appId: "1:856434853022:web:6447649cf778f80a0d278f"
 };
 
 // Initialisation de Firebase
@@ -31,49 +28,49 @@ const auth = getAuth(app);
 
 // --- BASE DE DONNÉES DES PRODUITS (Pour l'initialisation) ---
 const initialProductDatabase = [
-  // ... (la liste complète des produits reste ici)
-  { id: 'shani_f1', name: 'SHANI F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Meilleure uniformité de production.", "Très ferme, forme semi-plat, goût sucré.", "Adaptée à un environnement chaud et humide.", "Résistante au Fusarium et Xanthomonas.", "Cycle de 70-75 jours."] },
-  { id: 'marlo_f1', name: 'MARLO F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Chou rond mi-précoce.", "Chair tendre, excellent goût.", "Adapté au climat d'hivernage.", "Forte résistance au Fusarium.", "Cycle de 80-85 jours."] },
-  { id: 'nozomi_f1', name: 'NOZOMI F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Cycle exceptionnellement court (55-60 jours).", "Parfaitement rond et de grande taille.", "Économise les coûts de production (engrais, pesticides, eau).", "Récolte concentrée dans le temps.", "Résiste au Fusarium et Xanthomonas."] },
-  { id: 'amiral_f1', name: 'AMIRAL F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ovale de référence pour l'hivernage.", "Très haut rendement.", "Fruit très ferme, idéal pour transport et stockage.", "Tolérante au virus TYLC-V.", "Bonne tolérance aux bactéries (Ralstonia).", "Cycle de 75-90 jours."] },
-  { id: 'emerald_f1', name: 'EMERALD F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ovale de référence pour la saison sèche.", "Très haut rendement.", "Fruit très ferme, excellente conservation.", "Tolérante au TYLC-V.", "Résiste bien aux nématodes."] },
-  { id: 'lola_f1', name: 'LOLA F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ronde cultivable toute l'année.", "Très résistante au TYLC-V et à Ralstonia.", "Fruit de 120-150g, excellente fermeté.", "Très haut rendement."] },
-  { id: 'sahara_f1', name: 'SAHARA F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Nouaison exceptionnelle sous températures très élevées (+40°C).", "Tomate ovale courte (80-100g).", "Maturité très précoce.", "Excellente tenue au champ."] },
-  { id: 'shalini_f1', name: 'SHALINI F1', category: 'Semence', brand: 'SAKATA', type: 'Concombre', keyPoints: ["Hybride super précoce.", "Fruit vert vif de 20-22 cm.", "Excellents rendements, cycle plus long que les standards.", "Cycle de 30-32 jours.", "Variété rustique."] },
-  { id: 'niger_f1', name: 'NIGER F1', category: 'Semence', brand: 'SAKATA', type: 'Gombo', keyPoints: ["Gombo Hybride Court (type Clemson).", "Fruit côtelé, vert foncé.", "Plante très vigoureuse, longue saison de récolte.", "Haut rendement.", "Cycle de +/- 35 jours."] },
-  { id: 'khady_f1', name: 'KHADY F1', category: 'Semence', brand: 'SAKATA', type: 'Gombo', keyPoints: ["Gombo Hybride Long.", "Fruit pentagonal, vert foncé, lisse.", "Tolérant au virus des nervures jaunes (BNYVV).", "Idéal pour la saison des pluies.", "Cycle de +/- 45 jours."] },
-  { id: 'aral_f1', name: 'ARAL F1', category: 'Semence', brand: 'SAKATA', type: 'Courgette', keyPoints: ["Courgette hybride Blanche de référence.", "Rendement très élevé.", "Très rustique et flexible, s'adapte à tout type de sol.", "Résistante au virus ZYMV."] },
-  { id: 'nimba_f1', name: 'NIMBA F1', category: 'Semence', brand: 'SAKATA', type: 'Courgette', keyPoints: ["Fruit vert foncé, cylindrique, très brillant.", "Plante vigoureuse et ouverte.", "Résistante au ZYMV.", "Très bonne conservation."] },
-  { id: 'granate_f1', name: 'GRANATE F1', category: 'Semence', brand: 'SAKATA', type: 'Oignon', keyPoints: ["Oignon rouge Hybride à très haut rendement.", "Précoce avec excellente uniformité.", "Bonne conservation (2 mois).", "Période de semis large (Octobre à Janvier).", "Cycle de 120-150 jours."] },
-  { id: 'greymax_f1', name: 'GREYMAX F1', category: 'Semence', brand: 'SAKATA', type: 'Pastèque', keyPoints: ["Hybride type Kaolak à haut rendement.", "Couleur Charleston Grey.", "Chair rouge vif sucrée.", "Croûte épaisse, idéale pour transport longue distance."] },
-  { id: 'greytop_f1', name: 'GREY TOP F1', category: 'Semence', brand: 'SAKATA', type: 'Pastèque', keyPoints: ["Hybride type Kaolak.", "Croute gris-vert/vert-clair.", "Bonne tolérance aux brûlures par le soleil."] },
-  { id: 'nativa_f1', name: 'NATIVA F1', category: 'Semence', brand: 'SAKATA', type: 'Carotte', keyPoints: ["Hybride cultivée toute l'année.", "Tubercule uniforme de 18cm, sans épaule verte.", "Adaptée à la saison des pluies.", "Bonne tolérance aux nématodes."] },
-  { id: 'espartano_f1', name: 'ESPARTANO F1', category: 'Semence', brand: 'SAKATA', type: 'Poivron', keyPoints: ["Hybride vert puis jaune (type Yolo).", "Fruit ferme, carré, de 150-300g.", "Excellente conservation, paroi épaisse.", "Tolérant au Tobamo virus.", "Cycle de 45-50 jours."] },
-  { id: 'hulk_f1', name: 'HULK F1', category: 'Semence', brand: 'SAKATA', type: 'Poivron', keyPoints: ["Hybride vert puis rouge (type bloc).", "Très gros fruit (+/- 300g).", "Spécifiquement pour plein champ en conditions tropicales.", "Haute résistance aux maladies.", "Bonne résistance aux bactéries."] },
-  { id: 'romanov_f1', name: 'ROMANOV F1', category: 'Semence', brand: 'SAKATA', type: 'Aubergine', keyPoints: ["Rendement continu pendant 2 ans.", "Fruit violet foncé, peau fine.", "Variété rustique, cultivable toute l'année.", "Excellente conservation."] },
-  { id: 'karma_f1', name: 'KARMA F1', category: 'Semence', brand: 'ASKO', type: 'Gombo', keyPoints: ["Gombo Hybride Court (type Clemson).", "Plantes très rustiques.", "Longue saison de récolte.", "Cycle de 1 mois (+/-)."] },
-  { id: 'cali_f1', name: 'CALI F1', category: 'Semence', brand: 'ASKO', type: 'Concombre', keyPoints: ["Variété super précoce.", "Goût sucré, fruit de 22 cm.", "Production débute avant les variétés standards.", "Bonne conservation."] },
-  { id: 'malek_f1', name: 'MALEK F1', category: 'Semence', brand: 'ASKO', type: 'Courgette', keyPoints: ["S'adapte à tous types de sols et climats.", "Rendement très élevé.", "Très rustique et flexible.", "Résistance au ZYMV."] },
-  { id: 'saria_f1', name: 'SARIA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Variété ovale idéale pour l'hivernage.", "Fruit de 100-110g, ferme et sucré.", "Tolérante au TYLC-V et à Ralstonia.", "Très résistante au transport et stockage."] },
-  { id: 'gouada_f1', name: 'GOUADA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Variété ovale idéale pour la saison sèche.", "Résiste bien aux nématodes.", "Très haut rendement.", "Tolérante au TYLC-V."] },
-  { id: 'madina_f1', name: 'MADINA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Tomate à maturité précoce.", "Cultivable toute l'année.", "Fruit de 120-140g, excellente fermeté.", "Grande capacité d'adaptation (TYLC-V, bactéries)."] },
-  { id: 'andjei_f1', name: 'ANDJEÏ F1', category: 'Semence', brand: 'ASKO', type: 'Chou', keyPoints: ["Variété robuste, cultivable toute l'année.", "Très bons rendements.", "Ne craquèle pas à maturité.", "Résiste bien aux stress (hydriques, fertilisants)."] },
-  { id: 'namaro_f1', name: 'NAMARO F1', category: 'Semence', brand: 'ASKO', type: 'Chou', keyPoints: ["Adaptée au semis d'hivernage.", "Excellent goût, chair tendre.", "Très résistante au Fusarium."] },
-  { id: 'pegasus_15', name: 'PEGASUS 15', category: 'Matériel', brand: 'PULMIC', type: 'Pulvérisateur', keyPoints: ["Pulvérisateur à dos électrique.", "Batterie au Lithium : léger, puissance constante, longue autonomie (4-8h).", "Application bas volume (60-120L/ha).", "3 vitesses d'application, jusqu'à 5 bars."] },
-  { id: 'ecolit', name: 'ECOLIT', category: 'Matériel', brand: 'PULMIC', type: 'Batterie', keyPoints: ["Batterie au lithium pour appareils UBV.", "Rechargeable, durée de vie de 5 ans.", "Autonomie de 10 heures.", "Plus léger que les batteries alcalines."] },
-  { id: 'raptor_16', name: 'RAPTOR 16', category: 'Matériel', brand: 'PULMIC', type: 'Pulvérisateur', keyPoints: ["Pulvérisateur à dos manuel de 16L.", "Référence de qualité, très robuste et résistant.", "Fabriqué en Europe.", "Longue durée de vie."] },
-  { id: 'prodas', name: 'PRODAS', category: 'Herbicide', brand: 'Dobytrade', type: 'Total', keyPoints: ["Glyphosate 360, le plus efficace du marché.", "Adjuvants pour absorption 3x supérieure.", "Systémique, détruit organes aériens et souterrains.", "Action sur gramminées, dicotylédones et cypéracées."] },
-  { id: 'bada', name: 'BADA', category: 'Herbicide', brand: 'Dobytrade', type: 'Prélevée', keyPoints: ["Efficace contre graminées et dicotylédones annuelles.", "Agit comme un film protecteur.", "Efficace jusqu'à 60 jours.", "Sélectif de nombreuses cultures (coton, maïs, riz, maraîchage...)."] },
-  { id: 'dokatt', name: 'DOKAT', category: 'Herbicide', brand: 'Dobytrade', type: 'Sélectif', keyPoints: ["Très efficace contre les dicotylédones en post-levée.", "Sélectif du maïs et du riz.", "Solution pour lutter contre le striga.", "Phytohormone (2,4-D)."] },
-  { id: 'kapytal', name: 'KAPYTAL 375WS', category: 'Insecticide', brand: 'Dobytrade', type: 'Traitement de semence', keyPoints: ["Insecticide et fongicide systémique.", "Protège la semence et la plantule pendant 35 jours.", "Efficace contre piqueurs-suceurs et champignons.", "Utilisable sur toutes les cultures."] },
-  { id: 'oxamax', name: 'OXAMAX 5G', category: 'Insecticide', brand: 'Dobytrade', type: 'Nématicide', keyPoints: ["Insecticide, acaricide et nématicide systémique.", "Élimine les ravageurs du sol (nématodes, termites).", "Efficace contre pucerons, mouches blanches, jassides, etc.", "Recommandé en pépinières."] },
-  { id: 'magnum', name: 'MAGNUM 28EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Contact', keyPoints: ["Large spectre avec effet choc rapide.", "Idéal pour stopper les infestations foudroyantes.", "Non-systémique, agit par contact et ingestion.", "Efficace contre chenilles, mouches mineuses, thrips, etc."] },
-  { id: 'scoual', name: 'SCOUAL 104EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Polyvalent', keyPoints: ["Binaire (Cyperméthrine + Acétamipride), polyvalent et systémique.", "Très efficace contre piqueurs-suceurs et chenilles.", "Applicable sur coton, maraîchage, arboriculture.", "Efficace contre Tuta absoluta, Spodoptera frugiperda, etc."] },
-  { id: 'opral', name: 'OPRAL 150EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Spécifique', keyPoints: ["Composé d'Indoxacarbe, nouvelle génération.", "Efficace contre un large spectre de lépidoptères (chenilles).", "Action ovicide et larvicide.", "Faible toxicité sur les auxiliaires."] },
-  { id: 'visio', name: 'VISIO 500EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Acaricide', keyPoints: ["Insecticide et acaricide non-systémique.", "Agit par contact, ingestion et inhalation.", "Particulièrement efficace contre chenilles carpophages (Helicoverpa).", "Efficace contre les acariens (Araignée rouge)."] },
-  { id: 'sicario', name: 'SICARIO 20EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Acaricide', keyPoints: ["Insecticide acaricide non systémique.", "Agit par contact sur acariens et ingestion sur piqueurs-suceurs.", "Paralyse les ravageurs avant de les tuer.", "Très efficace contre araignée rouge, mouches mineuses, thrips."] },
-  { id: 'cesaria_dry', name: 'CESARIA DRY 500WG', category: 'Insecticide', brand: 'Dobytrade', type: 'Spécifique', keyPoints: ["Produit de référence contre les jassides (Amrasca Biguttula).", "Action systémique et translaminaire.", "Excellente rémanence (15 jours).", "Doit être utilisé avec un produit complémentaire (ex: OPRAL)."] },
-  { id: 'movento_total', name: 'MOVENTO TOTAL', category: 'Insecticide', brand: 'BAYER', type: 'Polyvalent', keyPoints: ["Systémique polyvalent à large spectre.", "Efficace contre chenilles et piqueurs-suceurs.", "Formulation O-TEC pour excellente adhésion et résistance au lessivage.", "Distribué par Dobytrade."] }
+    // ... (la liste complète des produits reste ici)
+    { id: 'shani_f1', name: 'SHANI F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Meilleure uniformité de production.", "Très ferme, forme semi-plat, goût sucré.", "Adaptée à un environnement chaud et humide.", "Résistante au Fusarium et Xanthomonas.", "Cycle de 70-75 jours."] },
+    { id: 'marlo_f1', name: 'MARLO F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Chou rond mi-précoce.", "Chair tendre, excellent goût.", "Adapté au climat d'hivernage.", "Forte résistance au Fusarium.", "Cycle de 80-85 jours."] },
+    { id: 'nozomi_f1', name: 'NOZOMI F1', category: 'Semence', brand: 'SAKATA', type: 'Chou', keyPoints: ["Cycle exceptionnellement court (55-60 jours).", "Parfaitement rond et de grande taille.", "Économise les coûts de production (engrais, pesticides, eau).", "Récolte concentrée dans le temps.", "Résiste au Fusarium et Xanthomonas."] },
+    { id: 'amiral_f1', name: 'AMIRAL F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ovale de référence pour l'hivernage.", "Très haut rendement.", "Fruit très ferme, idéal pour transport et stockage.", "Tolérante au virus TYLC-V.", "Bonne tolérance aux bactéries (Ralstonia).", "Cycle de 75-90 jours."] },
+    { id: 'emerald_f1', name: 'EMERALD F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ovale de référence pour la saison sèche.", "Très haut rendement.", "Fruit très ferme, excellente conservation.", "Tolérante au TYLC-V.", "Résiste bien aux nématodes."] },
+    { id: 'lola_f1', name: 'LOLA F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Variété ronde cultivable toute l'année.", "Très résistante au TYLC-V et à Ralstonia.", "Fruit de 120-150g, excellente fermeté.", "Très haut rendement."] },
+    { id: 'sahara_f1', name: 'SAHARA F1', category: 'Semence', brand: 'SAKATA', type: 'Tomate', keyPoints: ["Nouaison exceptionnelle sous températures très élevées (+40°C).", "Tomate ovale courte (80-100g).", "Maturité très précoce.", "Excellente tenue au champ."] },
+    { id: 'shalini_f1', name: 'SHALINI F1', category: 'Semence', brand: 'SAKATA', type: 'Concombre', keyPoints: ["Hybride super précoce.", "Fruit vert vif de 20-22 cm.", "Excellents rendements, cycle plus long que les standards.", "Cycle de 30-32 jours.", "Variété rustique."] },
+    { id: 'niger_f1', name: 'NIGER F1', category: 'Semence', brand: 'SAKATA', type: 'Gombo', keyPoints: ["Gombo Hybride Court (type Clemson).", "Fruit côtelé, vert foncé.", "Plante très vigoureuse, longue saison de récolte.", "Haut rendement.", "Cycle de +/- 35 jours."] },
+    { id: 'khady_f1', name: 'KHADY F1', category: 'Semence', brand: 'SAKATA', type: 'Gombo', keyPoints: ["Gombo Hybride Long.", "Fruit pentagonal, vert foncé, lisse.", "Tolérant au virus des nervures jaunes (BNYVV).", "Idéal pour la saison des pluies.", "Cycle de +/- 45 jours."] },
+    { id: 'aral_f1', name: 'ARAL F1', category: 'Semence', brand: 'SAKATA', type: 'Courgette', keyPoints: ["Courgette hybride Blanche de référence.", "Rendement très élevé.", "Très rustique et flexible, s'adapte à tout type de sol.", "Résistante au virus ZYMV."] },
+    { id: 'nimba_f1', name: 'NIMBA F1', category: 'Semence', brand: 'SAKATA', type: 'Courgette', keyPoints: ["Fruit vert foncé, cylindrique, très brillant.", "Plante vigoureuse et ouverte.", "Résistante au ZYMV.", "Très bonne conservation."] },
+    { id: 'granate_f1', name: 'GRANATE F1', category: 'Semence', brand: 'SAKATA', type: 'Oignon', keyPoints: ["Oignon rouge Hybride à très haut rendement.", "Précoce avec excellente uniformité.", "Bonne conservation (2 mois).", "Période de semis large (Octobre à Janvier).", "Cycle de 120-150 jours."] },
+    { id: 'greymax_f1', name: 'GREYMAX F1', category: 'Semence', brand: 'SAKATA', type: 'Pastèque', keyPoints: ["Hybride type Kaolak à haut rendement.", "Couleur Charleston Grey.", "Chair rouge vif sucrée.", "Croûte épaisse, idéale pour transport longue distance."] },
+    { id: 'greytop_f1', name: 'GREY TOP F1', category: 'Semence', brand: 'SAKATA', type: 'Pastèque', keyPoints: ["Hybride type Kaolak.", "Croute gris-vert/vert-clair.", "Bonne tolérance aux brûlures par le soleil."] },
+    { id: 'nativa_f1', name: 'NATIVA F1', category: 'Semence', brand: 'SAKATA', type: 'Carotte', keyPoints: ["Hybride cultivée toute l'année.", "Tubercule uniforme de 18cm, sans épaule verte.", "Adaptée à la saison des pluies.", "Bonne tolérance aux nématodes."] },
+    { id: 'espartano_f1', name: 'ESPARTANO F1', category: 'Semence', brand: 'SAKATA', type: 'Poivron', keyPoints: ["Hybride vert puis jaune (type Yolo).", "Fruit ferme, carré, de 150-300g.", "Excellente conservation, paroi épaisse.", "Tolérant au Tobamo virus.", "Cycle de 45-50 jours."] },
+    { id: 'hulk_f1', name: 'HULK F1', category: 'Semence', brand: 'SAKATA', type: 'Poivron', keyPoints: ["Hybride vert puis rouge (type bloc).", "Très gros fruit (+/- 300g).", "Spécifiquement pour plein champ en conditions tropicales.", "Haute résistance aux maladies.", "Bonne résistance aux bactéries."] },
+    { id: 'romanov_f1', name: 'ROMANOV F1', category: 'Semence', brand: 'SAKATA', type: 'Aubergine', keyPoints: ["Rendement continu pendant 2 ans.", "Fruit violet foncé, peau fine.", "Variété rustique, cultivable toute l'année.", "Excellente conservation."] },
+    { id: 'karma_f1', name: 'KARMA F1', category: 'Semence', brand: 'ASKO', type: 'Gombo', keyPoints: ["Gombo Hybride Court (type Clemson).", "Plantes très rustiques.", "Longue saison de récolte.", "Cycle de 1 mois (+/-)."] },
+    { id: 'cali_f1', name: 'CALI F1', category: 'Semence', brand: 'ASKO', type: 'Concombre', keyPoints: ["Variété super précoce.", "Goût sucré, fruit de 22 cm.", "Production débute avant les variétés standards.", "Bonne conservation."] },
+    { id: 'malek_f1', name: 'MALEK F1', category: 'Semence', brand: 'ASKO', type: 'Courgette', keyPoints: ["S'adapte à tous types de sols et climats.", "Rendement très élevé.", "Très rustique et flexible.", "Résistance au ZYMV."] },
+    { id: 'saria_f1', name: 'SARIA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Variété ovale idéale pour l'hivernage.", "Fruit de 100-110g, ferme et sucré.", "Tolérante au TYLC-V et à Ralstonia.", "Très résistante au transport et stockage."] },
+    { id: 'gouada_f1', name: 'GOUADA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Variété ovale idéale pour la saison sèche.", "Résiste bien aux nématodes.", "Très haut rendement.", "Tolérante au TYLC-V."] },
+    { id: 'madina_f1', name: 'MADINA F1', category: 'Semence', brand: 'ASKO', type: 'Tomate', keyPoints: ["Tomate à maturité précoce.", "Cultivable toute l'année.", "Fruit de 120-140g, excellente fermeté.", "Grande capacité d'adaptation (TYLC-V, bactéries)."] },
+    { id: 'andjei_f1', name: 'ANDJEÏ F1', category: 'Semence', brand: 'ASKO', type: 'Chou', keyPoints: ["Variété robuste, cultivable toute l'année.", "Très bons rendements.", "Ne craquèle pas à maturité.", "Résiste bien aux stress (hydriques, fertilisants)."] },
+    { id: 'namaro_f1', name: 'NAMARO F1', category: 'Semence', brand: 'ASKO', type: 'Chou', keyPoints: ["Adaptée au semis d'hivernage.", "Excellent goût, chair tendre.", "Très résistante au Fusarium."] },
+    { id: 'pegasus_15', name: 'PEGASUS 15', category: 'Matériel', brand: 'PULMIC', type: 'Pulvérisateur', keyPoints: ["Pulvérisateur à dos électrique.", "Batterie au Lithium : léger, puissance constante, longue autonomie (4-8h).", "Application bas volume (60-120L/ha).", "3 vitesses d'application, jusqu'à 5 bars."] },
+    { id: 'ecolit', name: 'ECOLIT', category: 'Matériel', brand: 'PULMIC', type: 'Batterie', keyPoints: ["Batterie au lithium pour appareils UBV.", "Rechargeable, durée de vie de 5 ans.", "Autonomie de 10 heures.", "Plus léger que les batteries alcalines."] },
+    { id: 'raptor_16', name: 'RAPTOR 16', category: 'Matériel', brand: 'PULMIC', type: 'Pulvérisateur', keyPoints: ["Pulvérisateur à dos manuel de 16L.", "Référence de qualité, très robuste et résistant.", "Fabriqué en Europe.", "Longue durée de vie."] },
+    { id: 'prodas', name: 'PRODAS', category: 'Herbicide', brand: 'Dobytrade', type: 'Total', keyPoints: ["Glyphosate 360, le plus efficace du marché.", "Adjuvants pour absorption 3x supérieure.", "Systémique, détruit organes aériens et souterrains.", "Action sur gramminées, dicotylédones et cypéracées."] },
+    { id: 'bada', name: 'BADA', category: 'Herbicide', brand: 'Dobytrade', type: 'Prélevée', keyPoints: ["Efficace contre graminées et dicotylédones annuelles.", "Agit comme un film protecteur.", "Efficace jusqu'à 60 jours.", "Sélectif de nombreuses cultures (coton, maïs, riz, maraîchage...)."] },
+    { id: 'dokatt', name: 'DOKAT', category: 'Herbicide', brand: 'Dobytrade', type: 'Sélectif', keyPoints: ["Très efficace contre les dicotylédones en post-levée.", "Sélectif du maïs et du riz.", "Solution pour lutter contre le striga.", "Phytohormone (2,4-D)."] },
+    { id: 'kapytal', name: 'KAPYTAL 375WS', category: 'Insecticide', brand: 'Dobytrade', type: 'Traitement de semence', keyPoints: ["Insecticide et fongicide systémique.", "Protège la semence et la plantule pendant 35 jours.", "Efficace contre piqueurs-suceurs et champignons.", "Utilisable sur toutes les cultures."] },
+    { id: 'oxamax', name: 'OXAMAX 5G', category: 'Insecticide', brand: 'Dobytrade', type: 'Nématicide', keyPoints: ["Insecticide, acaricide et nématicide systémique.", "Élimine les ravageurs du sol (nématodes, termites).", "Efficace contre pucerons, mouches blanches, jassides, etc.", "Recommandé en pépinières."] },
+    { id: 'magnum', name: 'MAGNUM 28EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Contact', keyPoints: ["Large spectre avec effet choc rapide.", "Idéal pour stopper les infestations foudroyantes.", "Non-systémique, agit par contact et ingestion.", "Efficace contre chenilles, mouches mineuses, thrips, etc."] },
+    { id: 'scoual', name: 'SCOUAL 104EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Polyvalent', keyPoints: ["Binaire (Cyperméthrine + Acétamipride), polyvalent et systémique.", "Très efficace contre piqueurs-suceurs et chenilles.", "Applicable sur coton, maraîchage, arboriculture.", "Efficace contre Tuta absoluta, Spodoptera frugiperda, etc."] },
+    { id: 'opral', name: 'OPRAL 150EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Spécifique', keyPoints: ["Composé d'Indoxacarbe, nouvelle génération.", "Efficace contre un large spectre de lépidoptères (chenilles).", "Action ovicide et larvicicide.", "Faible toxicité sur les auxiliaires."] },
+    { id: 'visio', name: 'VISIO 500EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Acaricide', keyPoints: ["Insecticide et acaricide non-systémique.", "Agit par contact, ingestion et inhalation.", "Particulièrement efficace contre chenilles carpophages (Helicoverpa).", "Efficace contre les acariens (Araignée rouge)."] },
+    { id: 'sicario', name: 'SICARIO 20EC', category: 'Insecticide', brand: 'Dobytrade', type: 'Acaricide', keyPoints: ["Insecticide acaricide non systémique.", "Agit par contact sur acariens et ingestion sur piqueurs-suceurs.", "Paralyse les ravageurs avant de les tuer.", "Très efficace contre araignée rouge, mouches mineuses, thrips."] },
+    { id: 'cesaria_dry', name: 'CESARIA DRY 500WG', category: 'Insecticide', brand: 'Dobytrade', type: 'Spécifique', keyPoints: ["Produit de référence contre les jassides (Amrasca Biguttula).", "Action systémique et translaminaire.", "Excellente rémanence (15 jours).", "Doit être utilisé avec un produit complémentaire (ex: OPRAL)."] },
+    { id: 'movento_total', name: 'MOVENTO TOTAL', category: 'Insecticide', brand: 'BAYER', type: 'Polyvalent', keyPoints: ["Systémique polyvalent à large spectre.", "Efficace contre chenilles et piqueurs-suceurs.", "Formulation O-TEC pour excellente adhésion et résistance au lessivage.", "Distribué par Dobytrade."] }
 ];
 
 
@@ -83,44 +80,44 @@ const LoadingSpinner = () => (
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-pink-500"></div>
       <span className="ml-3 text-pink-500">Génération en cours...</span>
     </div>
-);
+  );
   
-const DBUploader = ({ onUploadComplete }) => {
+  const DBUploader = ({ onUploadComplete }) => {
     const [isUploading, setIsUploading] = useState(false);
-
+  
     const uploadProducts = async () => {
-        setIsUploading(true);
-        console.log("Début du téléversement du catalogue...");
-        try {
-            for (const product of initialProductDatabase) {
-                const docRef = doc(db, "products", product.id);
-                await setDoc(docRef, product);
-                console.log(`Produit ${product.name} ajouté.`);
-            }
-            alert("Catalogue de produits téléversé avec succès dans Firebase !");
-            onUploadComplete();
-        } catch (error) {
-            console.error("Erreur lors du téléversement : ", error);
-            alert("Une erreur est survenue lors du téléversement.");
-        } finally {
-            setIsUploading(false);
+      setIsUploading(true);
+      console.log("Début du téléversement du catalogue...");
+      try {
+        for (const product of initialProductDatabase) {
+          const docRef = doc(db, "products", product.id);
+          await setDoc(docRef, product);
+          console.log(`Produit ${product.name} ajouté.`);
         }
+        alert("Catalogue de produits téléversé avec succès dans Firebase !");
+        onUploadComplete();
+      } catch (error) {
+        console.error("Erreur lors du téléversement : ", error);
+        alert("Une erreur est survenue lors du téléversement.");
+      } finally {
+        setIsUploading(false);
+      }
     };
-
+  
     return (
-        <div className="p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 my-4 rounded-md">
-            <h3 className="font-bold">Action requise : Initialiser la base de données</h3>
-            <p>Cliquez sur le bouton ci-dessous pour téléverser le catalogue de produits dans votre base de données Firebase. Cette action n'est à faire qu'une seule fois.</p>
-            <button
-                onClick={uploadProducts}
-                disabled={isUploading}
-                className="mt-2 px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 disabled:bg-gray-400"
-            >
-                {isUploading ? "Téléversement en cours..." : "Téléverser le Catalogue"}
-            </button>
-        </div>
+      <div className="p-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 my-4 rounded-md">
+        <h3 className="font-bold">Action requise : Initialiser la base de données</h3>
+        <p>Cliquez sur le bouton ci-dessous pour téléverser le catalogue de produits dans votre base de données Firebase. Cette action n'est à faire qu'une seule fois.</p>
+        <button
+          onClick={uploadProducts}
+          disabled={isUploading}
+          className="mt-2 px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600 disabled:bg-gray-400"
+        >
+          {isUploading ? "Téléversement en cours..." : "Téléverser le Catalogue"}
+        </button>
+      </div>
     );
-};
+  };
 
 // --- COMPOSANT PRINCIPAL ---
 const App = () => {
@@ -217,7 +214,11 @@ const AppScreen = ({ user, userRole, onLogout }) => {
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "contents"), (snapshot) => {
       const contentsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setContents(contentsData.sort((a, b) => new Date(b.date) - new Date(a.date)));
+      setContents(contentsData.sort((a, b) => {
+          const dateA = a.publishDate ? new Date(a.publishDate) : new Date(a.date);
+          const dateB = b.publishDate ? new Date(b.publishDate) : new Date(b.date);
+          return dateB - dateA;
+      }));
     });
     return () => unsubscribe();
   }, []);
@@ -273,11 +274,15 @@ const AppScreen = ({ user, userRole, onLogout }) => {
     <div className="min-h-screen bg-gray-50 font-sans">
       <header className="bg-white shadow-sm sticky top-0 z-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-gray-800">AgriContent Pro</h1>
-          <nav className="flex items-center space-x-4">
-             <button onClick={() => navigate('dashboard')} className={`text-sm font-medium ${view === 'dashboard' ? 'text-pink-600' : 'text-gray-500 hover:text-pink-600'}`}>Contenus</button>
-             {userRole === 'admin' && <button onClick={() => navigate('products')} className={`text-sm font-medium ${view === 'products' ? 'text-pink-600' : 'text-gray-500 hover:text-pink-600'}`}>Catalogue</button>}
-          </nav>
+            <div className="flex items-center space-x-6">
+                 <h1 className="text-xl font-bold text-gray-800">AgriContent Pro</h1>
+                 <nav className="hidden md:flex items-center space-x-4">
+                    <button onClick={() => navigate('dashboard')} className={`pb-1 border-b-2 ${view === 'dashboard' ? 'text-pink-600 border-pink-600' : 'text-gray-500 border-transparent hover:text-pink-600'}`}>Contenus</button>
+                    <button onClick={() => navigate('calendar')} className={`pb-1 border-b-2 ${view === 'calendar' ? 'text-pink-600 border-pink-600' : 'text-gray-500 border-transparent hover:text-pink-600'}`}>Calendrier</button>
+                    <button onClick={() => navigate('performance')} className={`pb-1 border-b-2 ${view === 'performance' ? 'text-pink-600 border-pink-600' : 'text-gray-500 border-transparent hover:text-pink-600'}`}>Performance</button>
+                    {userRole === 'admin' && <button onClick={() => navigate('products')} className={`pb-1 border-b-2 ${view === 'products' ? 'text-pink-600 border-pink-600' : 'text-gray-500 border-transparent hover:text-pink-600'}`}>Catalogue</button>}
+                 </nav>
+            </div>
           <div className="flex items-center">
             <span className="text-sm text-gray-600 mr-3 hidden sm:block">
               {user.email} <span className="font-semibold text-pink-500">({userRole})</span>
@@ -290,9 +295,11 @@ const AppScreen = ({ user, userRole, onLogout }) => {
       </header>
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {needsUpload && <DBUploader onUploadComplete={() => setNeedsUpload(false)} />}
-
+        
         {view === 'dashboard' && <Dashboard user={user} userRole={userRole} contents={contents} navigate={navigate} onValidate={handleValidation} onDelete={setShowDeleteConfirm} />}
         {view === 'generator' && <ContentGenerator user={user} productDatabase={productDatabase} onContentSubmit={handleContentUpdate} existingContent={editingContent} onBack={() => navigate('dashboard')} />}
+        {view === 'calendar' && <EditorialCalendar contents={contents} />}
+        {view === 'performance' && <PerformanceDashboard contents={contents} />}
         {view === 'products' && userRole === 'admin' && <ProductDashboard productDatabase={productDatabase} onBack={() => navigate('dashboard')} />}
       </main>
 
@@ -312,6 +319,7 @@ const AppScreen = ({ user, userRole, onLogout }) => {
   );
 };
 
+// --- TABLEAU DE BORD PRINCIPAL ---
 const Dashboard = ({ user, userRole, contents, navigate, onValidate, onDelete }) => {
     const contentsToDisplay = useMemo(() => userRole === 'admin' ? contents : contents.filter(c => c.authorId === user.uid), [user, userRole, contents]);
     
@@ -331,7 +339,7 @@ const Dashboard = ({ user, userRole, contents, navigate, onValidate, onDelete })
       <>
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-3xl font-bold text-gray-900">Tableau de Bord des Contenus</h2>
-          {userRole === 'redacteur' && (
+          {(userRole === 'redacteur' || userRole === 'admin') && (
             <button onClick={() => navigate('generator')} className="px-5 py-2.5 text-base font-medium text-white bg-pink-500 rounded-lg hover:bg-pink-600 focus:outline-none focus:ring-4 focus:ring-pink-300 transition-transform transform hover:scale-105 shadow-lg">
               + Nouveau Contenu
             </button>
@@ -347,6 +355,7 @@ const Dashboard = ({ user, userRole, contents, navigate, onValidate, onDelete })
     );
 };
 
+// --- CARTE DE CONTENU ---
 const ContentCard = ({ content, userRole, onValidate, onCopy, onEdit, onDelete }) => {
     const statusInfo = {
         pending: { text: 'En attente', bg: 'bg-yellow-100', text_color: 'text-yellow-800' },
@@ -355,7 +364,8 @@ const ContentCard = ({ content, userRole, onValidate, onCopy, onEdit, onDelete }
     };
     const currentStatus = statusInfo[content.status] || statusInfo.pending;
 
-    const formattedDate = new Date(content.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const formattedCreationDate = new Date(content.date).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const formattedPublishDate = content.publishDate ? new Date(content.publishDate).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null;
 
     return (
         <div className="bg-white rounded-lg shadow-md overflow-hidden transition-shadow hover:shadow-xl">
@@ -363,7 +373,8 @@ const ContentCard = ({ content, userRole, onValidate, onCopy, onEdit, onDelete }
                 <div className="flex justify-between items-start">
                     <div>
                         <h3 className="text-xl font-bold text-gray-800">{content.title}</h3>
-                        <p className="text-sm text-gray-500">Créé par: {content.authorEmail} | Le {formattedDate}</p>
+                        <p className="text-sm text-gray-500">Créé par: {content.authorEmail} | Le {formattedCreationDate}</p>
+                        {formattedPublishDate && <p className="text-sm font-semibold text-pink-600">Publication prévue le : {formattedPublishDate}</p>}
                     </div>
                     <span className={`px-3 py-1 text-sm font-semibold rounded-full ${currentStatus.bg} ${currentStatus.text_color}`}>
                         {currentStatus.text}
@@ -382,13 +393,13 @@ const ContentCard = ({ content, userRole, onValidate, onCopy, onEdit, onDelete }
                         {content.status === 'approved' && (
                            <button onClick={() => onCopy(content.text)} className="px-4 py-2 text-sm font-medium text-white bg-blue-500 rounded-md hover:bg-blue-600">Copier</button>
                         )}
-                         {userRole === 'redacteur' && content.status !== 'approved' && (
+                         {(userRole === 'admin' || (userRole === 'redacteur' && content.status !== 'approved')) && (
                            <button onClick={onEdit} className="px-4 py-2 text-sm font-medium text-white bg-gray-500 rounded-md hover:bg-gray-600">Modifier</button>
                         )}
                     </div>
                      {userRole === 'admin' && <button onClick={() => onDelete(content.id)} className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-100 rounded-full">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                           <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clipRule="evenodd" />
+                            <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clipRule="evenodd" />
                         </svg>
                      </button>}
                 </div>
@@ -397,9 +408,11 @@ const ContentCard = ({ content, userRole, onValidate, onCopy, onEdit, onDelete }
     );
 };
 
+// --- GÉNÉRATEUR DE CONTENU ---
 const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, productDatabase }) => {
     const [selectedProducts, setSelectedProducts] = useState(existingContent ? existingContent.products : []);
     const [brief, setBrief] = useState(existingContent ? existingContent.brief : '');
+    const [publishDate, setPublishDate] = useState(existingContent?.publishDate ? existingContent.publishDate.split('T')[0] : '');
     const [generatedText, setGeneratedText] = useState(existingContent ? existingContent.text : '');
     const [isLoading, setIsLoading] = useState(false);
 
@@ -425,9 +438,9 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
 
         const userQuery = `Génère un post basé sur les produits suivants:\n${productDetails}\n\nInstructions complémentaires du rédacteur: ${brief}`;
         
-        const apiKey = process.env.REACT_APP_GEMINI_API_KEY || "AIzaSyAEgjiWGf0U2ABOeOhUweRHNio95zNJLgw";
-        
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+        // Note pour le développeur : Assurez-vous que la clé API Gemini est bien configurée dans vos variables d'environnement.
+        const apiKey = process.env.REACT_APP_GEMINI_API_KEY; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`;
 
         try {
           const response = await fetch(apiUrl, {
@@ -470,9 +483,11 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
             authorId: user.uid,
             date: new Date().toISOString(),
             status: 'pending',
-            products: selectedProducts.map(({id, name}) => ({id, name})), // Stocker une version légère des produits
+            products: selectedProducts.map(({id, name}) => ({id, name})), 
             brief: brief,
-            text: generatedText
+            text: generatedText,
+            publishDate: publishDate ? new Date(publishDate).toISOString() : null,
+            performance: { likes: 0, shares: 0, comments: 0 }
         };
         if(existingContent?.id) {
             contentData.id = existingContent.id;
@@ -510,14 +525,26 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
                         ))}
                     </div>
 
-                    <h2 className="text-2xl font-bold mt-6 mb-4">2. Briefing Optionnel</h2>
-                    <textarea
-                        value={brief}
-                        onChange={(e) => setBrief(e.target.value)}
-                        placeholder="Ex: Mettre l'accent sur la saison des pluies, post pour le Mali..."
-                        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-pink-500 transition"
-                        rows="3"
-                    ></textarea>
+                    <h2 className="text-2xl font-bold mt-6 mb-4">2. Instructions</h2>
+                    <div className="space-y-4">
+                        <textarea
+                            value={brief}
+                            onChange={(e) => setBrief(e.target.value)}
+                            placeholder="Briefing optionnel (Ex: Mettre l'accent sur la saison des pluies, post pour le Mali...)"
+                            className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-pink-500 transition"
+                            rows="3"
+                        ></textarea>
+                        <div>
+                            <label htmlFor="publishDate" className="block text-sm font-medium text-gray-700 mb-1">Date de publication (optionnel)</label>
+                            <input
+                                type="date"
+                                id="publishDate"
+                                value={publishDate}
+                                onChange={(e) => setPublishDate(e.target.value)}
+                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500"
+                            />
+                        </div>
+                    </div>
 
                     <button
                         type="button"
@@ -537,7 +564,7 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
                         dangerouslySetInnerHTML={{ __html: generatedText.replace(/\n/g, '<br/>') }}
                     />
                     <button type="submit" disabled={!generatedText || isLoading} className="w-full mt-6 py-3 text-lg font-semibold text-white bg-green-500 rounded-lg hover:bg-green-600 focus:outline-none focus:ring-4 focus:ring-green-300 disabled:bg-gray-400">
-                        Soumettre pour Validation
+                        {existingContent ? 'Mettre à jour le contenu' : 'Soumettre pour Validation'}
                     </button>
                 </div>
             </form>
@@ -545,6 +572,7 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
     );
 };
 
+// --- TABLEAU DES PRODUITS ---
 const ProductDashboard = ({ productDatabase, onBack }) => {
     const categories = [...new Set(productDatabase.map(p => p.category))].sort();
 
@@ -580,5 +608,31 @@ const ProductDashboard = ({ productDatabase, onBack }) => {
 };
 
 
-export default App;
+// --- NOUVEAU COMPOSANT : CALENDRIER ÉDITORIAL (Placeholder) ---
+const EditorialCalendar = ({ contents }) => {
+    return (
+        <div>
+            <h2 className="text-3xl font-bold text-gray-900 mb-6">Calendrier Éditorial</h2>
+            <div className="bg-white p-10 rounded-lg shadow text-center">
+                <h3 className="text-xl font-semibold">Bientôt disponible !</h3>
+                <p className="text-gray-600 mt-2">L'affichage du calendrier sera développé lors de la prochaine étape.</p>
+            </div>
+        </div>
+    );
+};
 
+// --- NOUVEAU COMPOSANT : TABLEAU DE PERFORMANCE (Placeholder) ---
+const PerformanceDashboard = ({ contents }) => {
+    return (
+        <div>
+            <h2 className="text-3xl font-bold text-gray-900 mb-6">Tableau de Performance</h2>
+            <div className="bg-white p-10 rounded-lg shadow text-center">
+                <h3 className="text-xl font-semibold">Bientôt disponible !</h3>
+                <p className="text-gray-600 mt-2">Le tableau de suivi des performances sera développé prochainement.</p>
+            </div>
+        </div>
+    );
+};
+
+
+export default App;
