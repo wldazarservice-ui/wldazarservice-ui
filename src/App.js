@@ -10,7 +10,6 @@ import {
 } from "firebase/auth";
 
 // --- VOTRE CONFIGURATION FIREBASE PERSONNELLE ---
-// C'est le bloc que vous m'avez fourni, il est maintenant intégré.
 const firebaseConfig = {
     apiKey: "AIzaSyA2aEDgteabQOKBZCSGDiNpsMN22gS-C7g",
     authDomain: "agricontent-pro.firebaseapp.com",
@@ -298,7 +297,7 @@ const AppScreen = ({ user, userRole, onLogout }) => {
         
         {view === 'dashboard' && <Dashboard user={user} userRole={userRole} contents={contents} navigate={navigate} onValidate={handleValidation} onDelete={setShowDeleteConfirm} />}
         {view === 'generator' && <ContentGenerator user={user} productDatabase={productDatabase} onContentSubmit={handleContentUpdate} existingContent={editingContent} onBack={() => navigate('dashboard')} />}
-        {view === 'calendar' && <EditorialCalendar contents={contents} />}
+        {view === 'calendar' && <EditorialCalendar contents={contents} navigate={navigate} />}
         {view === 'performance' && <PerformanceDashboard contents={contents} />}
         {view === 'products' && userRole === 'admin' && <ProductDashboard productDatabase={productDatabase} onBack={() => navigate('dashboard')} />}
       </main>
@@ -608,18 +607,98 @@ const ProductDashboard = ({ productDatabase, onBack }) => {
 };
 
 
-// --- NOUVEAU COMPOSANT : CALENDRIER ÉDITORIAL (Placeholder) ---
-const EditorialCalendar = ({ contents }) => {
+// --- NOUVEAU COMPOSANT : CALENDRIER ÉDITORIAL (Version Fonctionnelle) ---
+const EditorialCalendar = ({ contents, navigate }) => {
+    const [currentDate, setCurrentDate] = useState(new Date());
+
+    const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+    const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+    const startDate = new Date(startOfMonth);
+    startDate.setDate(startDate.getDate() - (startDate.getDay() === 0 ? 6 : startDate.getDay() - 1)); // Adjust to start week on Monday
+
+    const days = [];
+    let day = new Date(startDate);
+    
+    // Generate days for 6 weeks for a consistent grid height
+    for (let i = 0; i < 42; i++) {
+        days.push(new Date(day));
+        day.setDate(day.getDate() + 1);
+    }
+    
+    const goToPreviousMonth = () => {
+        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
+    };
+
+    const goToNextMonth = () => {
+        setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
+    };
+
+    const isSameDay = (dateA, dateB) => {
+        return dateA.getFullYear() === dateB.getFullYear() &&
+               dateA.getMonth() === dateB.getMonth() &&
+               dateA.getDate() === dateB.getDate();
+    };
+
+    const statusInfo = {
+        pending: { text: 'En attente', bg: 'bg-yellow-100', text_color: 'text-yellow-800', border: 'border-yellow-500' },
+        approved: { text: 'Validé', bg: 'bg-green-100', text_color: 'text-green-800', border: 'border-green-500' },
+        rejected: { text: 'Rejeté', bg: 'bg-red-100', text_color: 'text-red-800', border: 'border-red-500' },
+    };
+
     return (
         <div>
-            <h2 className="text-3xl font-bold text-gray-900 mb-6">Calendrier Éditorial</h2>
-            <div className="bg-white p-10 rounded-lg shadow text-center">
-                <h3 className="text-xl font-semibold">Bientôt disponible !</h3>
-                <p className="text-gray-600 mt-2">L'affichage du calendrier sera développé lors de la prochaine étape.</p>
+            <div className="flex justify-between items-center mb-6">
+                <h2 className="text-3xl font-bold text-gray-900">Calendrier Éditorial</h2>
+                <div className="flex items-center space-x-2">
+                    <button onClick={goToPreviousMonth} className="p-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+                        <svg className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+                    </button>
+                    <h3 className="text-xl font-semibold w-48 text-center capitalize">
+                        {currentDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                    </h3>
+                    <button onClick={goToNextMonth} className="p-2 rounded-full bg-gray-200 hover:bg-gray-300 transition-colors">
+                        <svg className="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+                <div className="grid grid-cols-7 text-center font-bold text-gray-600 border-b">
+                    {['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map(dayName => (
+                        <div key={dayName} className="py-3">{dayName}</div>
+                    ))}
+                </div>
+                <div className="grid grid-cols-7 h-[70vh]">
+                    {days.map((d, index) => {
+                        const isCurrentMonth = d.getMonth() === currentDate.getMonth();
+                        const contentsForDay = contents.filter(c => c.publishDate && isSameDay(new Date(c.publishDate), d));
+
+                        return (
+                            <div key={index} className={`border-r border-b p-2 flex flex-col ${isCurrentMonth ? 'bg-white' : 'bg-gray-50'} ${!isCurrentMonth && 'text-gray-400'} transition-colors duration-300 overflow-y-auto`}>
+                                <span className="font-bold">{d.getDate()}</span>
+                                <div className="mt-1 space-y-1 flex-grow">
+                                    {contentsForDay.map(content => {
+                                        const currentStatus = statusInfo[content.status] || statusInfo.pending;
+                                        return (
+                                            <div 
+                                                key={content.id} 
+                                                onClick={() => navigate('generator', content)}
+                                                className={`p-1.5 rounded-md text-xs cursor-pointer hover:shadow-md transition-shadow border-l-4 ${currentStatus.bg} ${currentStatus.text_color} ${currentStatus.border}`}
+                                            >
+                                                <p className="font-semibold truncate">{content.title}</p>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )
+                    })}
+                </div>
             </div>
         </div>
     );
 };
+
 
 // --- NOUVEAU COMPOSANT : TABLEAU DE PERFORMANCE (Placeholder) ---
 const PerformanceDashboard = ({ contents }) => {
