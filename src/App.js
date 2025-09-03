@@ -209,6 +209,7 @@ const AppScreen = ({ user, userRole, onLogout }) => {
   const [editingContent, setEditingContent] = useState(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
   const [needsUpload, setNeedsUpload] = useState(false);
+  const [showPerformanceModal, setShowPerformanceModal] = useState(null); // NOUVEAU
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, "contents"), (snapshot) => {
@@ -268,6 +269,13 @@ const AppScreen = ({ user, userRole, onLogout }) => {
     await deleteDoc(doc(db, "contents", id));
     setShowDeleteConfirm(null);
   };
+  
+  // NOUVELLE FONCTION
+  const handlePerformanceUpdate = async (contentId, performanceData) => {
+    const docRef = doc(db, "contents", contentId);
+    await updateDoc(docRef, { performance: performanceData });
+    setShowPerformanceModal(null);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 font-sans">
@@ -298,7 +306,7 @@ const AppScreen = ({ user, userRole, onLogout }) => {
         {view === 'dashboard' && <Dashboard user={user} userRole={userRole} contents={contents} navigate={navigate} onValidate={handleValidation} onDelete={setShowDeleteConfirm} />}
         {view === 'generator' && <ContentGenerator user={user} productDatabase={productDatabase} onContentSubmit={handleContentUpdate} existingContent={editingContent} onBack={() => navigate('dashboard')} />}
         {view === 'calendar' && <EditorialCalendar contents={contents} navigate={navigate} />}
-        {view === 'performance' && <PerformanceDashboard contents={contents} />}
+        {view === 'performance' && <PerformanceDashboard contents={contents} onOpenModal={setShowPerformanceModal} />}
         {view === 'products' && userRole === 'admin' && <ProductDashboard productDatabase={productDatabase} onBack={() => navigate('dashboard')} />}
       </main>
 
@@ -313,6 +321,15 @@ const AppScreen = ({ user, userRole, onLogout }) => {
                 </div>
             </div>
         </div>
+      )}
+      
+      {/* NOUVELLE MODALE */}
+      {showPerformanceModal && (
+          <PerformanceModal 
+            content={showPerformanceModal} 
+            onClose={() => setShowPerformanceModal(null)}
+            onSave={handlePerformanceUpdate}
+          />
       )}
     </div>
   );
@@ -437,7 +454,6 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
 
         const userQuery = `Génère un post basé sur les produits suivants:\n${productDetails}\n\nInstructions complémentaires du rédacteur: ${brief}`;
         
-        // Note pour le développeur : Assurez-vous que la clé API Gemini est bien configurée dans vos variables d'environnement.
         const apiKey = process.env.REACT_APP_GEMINI_API_KEY; 
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`;
 
@@ -486,7 +502,7 @@ const ContentGenerator = ({ user, onContentSubmit, existingContent, onBack, prod
             brief: brief,
             text: generatedText,
             publishDate: publishDate ? new Date(publishDate).toISOString() : null,
-            performance: { likes: 0, shares: 0, comments: 0 }
+            performance: existingContent?.performance || { likes: 0, shares: 0, comments: 0 } // Conserver les anciennes perfs
         };
         if(existingContent?.id) {
             contentData.id = existingContent.id;
@@ -607,19 +623,17 @@ const ProductDashboard = ({ productDatabase, onBack }) => {
 };
 
 
-// --- NOUVEAU COMPOSANT : CALENDRIER ÉDITORIAL (Version Fonctionnelle) ---
+// --- COMPOSANT : CALENDRIER ÉDITORIAL ---
 const EditorialCalendar = ({ contents, navigate }) => {
     const [currentDate, setCurrentDate] = useState(new Date());
 
     const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-    const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
     const startDate = new Date(startOfMonth);
     startDate.setDate(startDate.getDate() - (startDate.getDay() === 0 ? 6 : startDate.getDay() - 1)); // Adjust to start week on Monday
 
     const days = [];
     let day = new Date(startDate);
     
-    // Generate days for 6 weeks for a consistent grid height
     for (let i = 0; i < 42; i++) {
         days.push(new Date(day));
         day.setDate(day.getDate() + 1);
@@ -700,18 +714,132 @@ const EditorialCalendar = ({ contents, navigate }) => {
 };
 
 
-// --- NOUVEAU COMPOSANT : TABLEAU DE PERFORMANCE (Placeholder) ---
-const PerformanceDashboard = ({ contents }) => {
+// --- COMPOSANT : TABLEAU DE PERFORMANCE ---
+const PerformanceDashboard = ({ contents, onOpenModal }) => {
+    const approvedContents = useMemo(() => 
+        contents.filter(c => c.status === 'approved').sort((a,b) => new Date(b.date) - new Date(a.date)),
+    [contents]);
+
+    const totalLikes = useMemo(() => approvedContents.reduce((acc, curr) => acc + (curr.performance?.likes || 0), 0), [approvedContents]);
+    const totalShares = useMemo(() => approvedContents.reduce((acc, curr) => acc + (curr.performance?.shares || 0), 0), [approvedContents]);
+    const totalComments = useMemo(() => approvedContents.reduce((acc, curr) => acc + (curr.performance?.comments || 0), 0), [approvedContents]);
+
     return (
         <div>
             <h2 className="text-3xl font-bold text-gray-900 mb-6">Tableau de Performance</h2>
-            <div className="bg-white p-10 rounded-lg shadow text-center">
-                <h3 className="text-xl font-semibold">Bientôt disponible !</h3>
-                <p className="text-gray-600 mt-2">Le tableau de suivi des performances sera développé prochainement.</p>
+            
+            {/* --- Cartes de résumé --- */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div className="bg-white p-6 rounded-lg shadow text-center">
+                    <h3 className="text-4xl font-bold text-pink-500">{totalLikes}</h3>
+                    <p className="text-gray-600 mt-1">Total J'aime</p>
+                </div>
+                <div className="bg-white p-6 rounded-lg shadow text-center">
+                    <h3 className="text-4xl font-bold text-pink-500">{totalShares}</h3>
+                    <p className="text-gray-600 mt-1">Total Partages</p>
+                </div>
+                <div className="bg-white p-6 rounded-lg shadow text-center">
+                    <h3 className="text-4xl font-bold text-pink-500">{totalComments}</h3>
+                    <p className="text-gray-600 mt-1">Total Commentaires</p>
+                </div>
+            </div>
+
+            {/* --- Tableau des contenus --- */}
+            <div className="bg-white rounded-lg shadow overflow-hidden">
+                <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                        <tr>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Titre du Contenu</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">J'aime</th>
+                            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Partages</th>
+                            <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Comm.</th>
+                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"></th>
+                        </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                        {approvedContents.map(content => (
+                            <tr key={content.id}>
+                                <td className="px-6 py-4 whitespace-nowrap"><div className="text-sm font-medium text-gray-900 truncate w-80">{content.title}</div></td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(content.date).toLocaleDateString('fr-FR')}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800 text-center font-bold">{content.performance?.likes || 0}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800 text-center font-bold">{content.performance?.shares || 0}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-800 text-center font-bold">{content.performance?.comments || 0}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                    <button onClick={() => onOpenModal(content)} className="text-pink-600 hover:text-pink-900">
+                                        Mettre à jour
+                                    </button>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+                 {approvedContents.length === 0 && <p className="text-center text-gray-500 py-10">Aucun contenu validé pour le moment.</p>}
             </div>
         </div>
     );
 };
 
+// --- COMPOSANT : MODALE DE PERFORMANCE ---
+const PerformanceModal = ({ content, onClose, onSave }) => {
+    const [likes, setLikes] = useState(content.performance?.likes || 0);
+    const [shares, setShares] = useState(content.performance?.shares || 0);
+    const [comments, setComments] = useState(content.performance?.comments || 0);
+
+    const handleSave = () => {
+        onSave(content.id, {
+            likes: Number(likes),
+            shares: Number(shares),
+            comments: Number(comments)
+        });
+    };
+
+    return (
+        <div className="fixed inset-0 bg-black bg-opacity-60 z-30 flex items-center justify-center">
+            <div className="bg-white p-8 rounded-lg shadow-xl w-full max-w-md">
+                <h3 className="text-2xl font-bold mb-2">Mettre à jour les performances</h3>
+                <p className="text-gray-600 mb-6 truncate">Pour : <span className="font-semibold">{content.title}</span></p>
+                
+                <div className="space-y-4">
+                    <div>
+                        <label htmlFor="likes" className="block text-sm font-medium text-gray-700">J'aime</label>
+                        <input 
+                            type="number" 
+                            id="likes"
+                            value={likes}
+                            onChange={e => setLikes(e.target.value)}
+                            className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        />
+                    </div>
+                     <div>
+                        <label htmlFor="shares" className="block text-sm font-medium text-gray-700">Partages</label>
+                        <input 
+                            type="number" 
+                            id="shares"
+                            value={shares}
+                            onChange={e => setShares(e.target.value)}
+                            className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        />
+                    </div>
+                     <div>
+                        <label htmlFor="comments" className="block text-sm font-medium text-gray-700">Commentaires</label>
+                        <input 
+                            type="number" 
+                            id="comments"
+                            value={comments}
+                            onChange={e => setComments(e.target.value)}
+                            className="mt-1 w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-500"
+                        />
+                    </div>
+                </div>
+
+                <div className="flex justify-end space-x-4 mt-8">
+                    <button onClick={onClose} className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 font-semibold">Annuler</button>
+                    <button onClick={handleSave} className="px-4 py-2 rounded bg-pink-500 text-white hover:bg-pink-600 font-semibold">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    );
+};
 
 export default App;
