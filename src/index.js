@@ -1,17 +1,7 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
 import './index.css';
-import App from './App';
-import reportWebVitals from './reportWebVitals';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
-
-// If you want to start measuring performance in your app, pass a function
-// to log results (for example: reportWebVitals(console.log))
-// or send to an analytics endpoint. Learn more: https://bit.ly/CRA-vitals
-reportWebVitals();
+// The Ds solutions SPA is delivered entirely through public/index.html.
+// We keep this lightweight module so CRA's tooling remains satisfied when running npm scripts.
+if (process.env.NODE_ENV !== 'production') {
+  console.info('Ds solutions SPA is served directly from public/index.html.');
+}
