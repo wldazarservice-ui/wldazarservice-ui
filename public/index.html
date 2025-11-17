@@ -2,19 +2,1776 @@
 <html lang="fr">
   <head>
     <meta charset="utf-8" />
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#000000" />
+    <title>Ds solutions - PMT & Suivi Financier</title>
     <meta
       name="description"
-      content="The Content Pilot - Pilotez votre stratégie de contenu avec l'IA"
+      content="Ds solutions - Plateforme de suivi budgétaire, marchés et décaissements"
     />
-    <!-- Tailwind CSS CDN -->
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha512-sA+e2Fu7kGEXdJJLLfi5yRvCNrI6VsgGAaHo9dZYkTfLZNVVRFl1FdYyqS/fWznEtCG2l9LPvfAvX8o5xPONlw=="
+      crossorigin=""
+    />
     <script src="https://cdn.tailwindcss.com"></script>
-    <title>The Content Pilot</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha512-nMMMyiNU6KDAdM8X1soMgqd7qV671CyMfCVxYvBy06SnVAk0nnk3uKxR271GGBqBPdZiZsa1+lPHYnYBu0wYQw=="
+      crossorigin=""
+    ></script>
   </head>
-  <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
-    <div id="root"></div>
+  <body class="bg-slate-100 text-slate-900">
+    <div class="flex min-h-screen">
+      <aside class="w-64 bg-slate-900 text-white flex-shrink-0">
+        <div class="p-6 border-b border-slate-800">
+          <h1 class="text-2xl font-semibold">Ds solutions</h1>
+          <p class="text-sm text-slate-300">PMT &amp; Suivi Financier</p>
+        </div>
+        <nav class="flex-1 p-4 space-y-2">
+          <button class="w-full text-left px-3 py-2 rounded bg-slate-800" data-nav="view-dashboard">
+            Dashboard
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-budget">
+            Budget
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-procurement">
+            Procurement Plan
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-disbursement">
+            Disbursement
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-projects">
+            Projects
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-assets">
+            Asset Management
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-consultants">
+            Consultant Payments
+          </button>
+          <button class="w-full text-left px-3 py-2 rounded hover:bg-slate-800" data-nav="view-databases">
+            Databases (Admin)
+          </button>
+        </nav>
+        <div class="p-4 text-xs text-slate-400 border-t border-slate-800">
+          Firebase Auth: <span id="auth-status">Déconnecté</span>
+        </div>
+      </aside>
+      <main class="flex-1 overflow-y-auto p-6 space-y-10">
+        <section id="view-dashboard" class="view-section space-y-6">
+          <h2 class="text-2xl font-semibold">Tableau de bord global</h2>
+          <div class="grid gap-4 md:grid-cols-3">
+            <div class="bg-white rounded-lg shadow p-4">
+              <p class="text-sm text-slate-500">Taux de décaissement global</p>
+              <p class="text-3xl font-bold" id="kpi-disbursement-rate">0%</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+              <p class="text-sm text-slate-500">Projets en retard</p>
+              <p class="text-3xl font-bold" id="kpi-delayed-projects">0</p>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+              <p class="text-sm text-slate-500">Pénalités totales (EUR)</p>
+              <p class="text-3xl font-bold" id="kpi-total-penalties">0</p>
+            </div>
+          </div>
+          <div class="grid gap-6 lg:grid-cols-2">
+            <div class="bg-white rounded-lg shadow p-4">
+              <h3 class="font-semibold mb-2">Avancement financier vs physique</h3>
+              <canvas id="progress-chart" height="200"></canvas>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+              <h3 class="font-semibold mb-2">Courbe des décaissements cumulés</h3>
+              <canvas id="disbursement-chart" height="200"></canvas>
+            </div>
+          </div>
+          <div class="grid gap-6 lg:grid-cols-2">
+            <div class="bg-white rounded-lg shadow p-4">
+              <h3 class="font-semibold mb-2">Carte des projets</h3>
+              <div id="projects-map" class="h-80 rounded-lg"></div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+              <h3 class="font-semibold mb-4">Alertes (retards marchés)</h3>
+              <table class="min-w-full text-sm">
+                <thead>
+                  <tr class="text-left text-slate-500">
+                    <th class="py-2">Marché</th>
+                    <th class="py-2">Projet</th>
+                    <th class="py-2 text-right">Retard (jours)</th>
+                  </tr>
+                </thead>
+                <tbody id="alerts-table" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-budget" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Suivi budgétaire</h2>
+            <div class="flex items-center space-x-2">
+              <span class="text-sm text-slate-500">Devise</span>
+              <button
+                id="currency-toggle"
+                class="px-3 py-1 rounded bg-slate-900 text-white text-sm"
+              >
+                EUR
+              </button>
+            </div>
+          </div>
+          <form id="budget-form" class="bg-white rounded-lg shadow p-4 space-y-4">
+            <p class="text-sm text-slate-500">
+              Ajustez les budgets initiaux/actualisés pour chaque ligne puis enregistrez.
+            </p>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm" id="budget-table">
+                <thead>
+                  <tr class="text-left text-slate-500">
+                    <th class="py-2">Ligne</th>
+                    <th class="py-2">Budget Initial</th>
+                    <th class="py-2">Budget Actualisé</th>
+                    <th class="py-2">Engagé</th>
+                    <th class="py-2">Décaissements Réels</th>
+                    <th class="py-2">Solde</th>
+                    <th class="py-2">Taux de Décaissement</th>
+                  </tr>
+                </thead>
+                <tbody id="budget-table-body" class="divide-y"></tbody>
+              </table>
+            </div>
+            <div class="text-right">
+              <button
+                type="submit"
+                class="px-4 py-2 bg-emerald-600 text-white rounded hover:bg-emerald-700"
+              >
+                Enregistrer les budgets
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section id="view-procurement" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Plan de passation des marchés</h2>
+            <button
+              id="open-plan-modal"
+              class="px-4 py-2 bg-slate-900 text-white rounded hover:bg-slate-700"
+            >
+              Ajouter un marché
+            </button>
+          </div>
+          <div class="overflow-x-auto bg-white rounded-lg shadow">
+            <table class="min-w-full text-xs" id="procurement-table">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="py-2 px-2">Projet</th>
+                  <th class="py-2 px-2">Type</th>
+                  <th class="py-2 px-2">Description</th>
+                  <th class="py-2 px-2">Procédure</th>
+                  <th class="py-2 px-2">Montant estimé EUR</th>
+                  <th class="py-2 px-2">Montant réel EUR</th>
+                  <th class="py-2 px-2">Lancement Δ (j)</th>
+                  <th class="py-2 px-2">Attribution Δ (j)</th>
+                  <th class="py-2 px-2">Achèvement Δ (j)</th>
+                  <th class="py-2 px-2">Ecart Montant EUR</th>
+                  <th class="py-2 px-2">Pénalité EUR</th>
+                  <th class="py-2 px-2">Solde EUR</th>
+                  <th class="py-2 px-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="procurement-table-body" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-disbursement" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Décaissements</h2>
+            <button
+              class="px-4 py-2 bg-slate-900 text-white rounded hover:bg-slate-700"
+              id="reset-disbursement-form"
+            >
+              Nouveau décaissement
+            </button>
+          </div>
+          <div class="bg-white rounded-lg shadow p-4">
+            <form id="disbursement-form" class="grid gap-4 md:grid-cols-2">
+              <input type="hidden" name="docId" />
+              <label class="text-sm">
+                Marché
+                <select name="marketId" class="mt-1 w-full border rounded p-2" required></select>
+              </label>
+              <label class="text-sm">
+                Bénéficiaire
+                <input name="beneficiaire" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Date de versement
+                <input type="date" name="dateVersement" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Montant EUR
+                <input type="number" step="0.01" name="montant_EUR" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Montant TND
+                <input type="number" step="0.01" name="montant_TND" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Taux de change appliqué
+                <input type="number" step="0.0001" name="tauxChangeApplique" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm md:col-span-2">
+                Objet / référence
+                <input name="objet" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <div class="md:col-span-2 text-right space-x-2">
+                <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+          <div class="overflow-x-auto bg-white rounded-lg shadow">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="py-2 px-2">Date</th>
+                  <th class="py-2 px-2">Marché</th>
+                  <th class="py-2 px-2">Bénéficiaire</th>
+                  <th class="py-2 px-2">Montant EUR</th>
+                  <th class="py-2 px-2">Montant TND</th>
+                  <th class="py-2 px-2">Objet</th>
+                  <th class="py-2 px-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="disbursement-table" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-projects" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Projets</h2>
+            <button class="px-4 py-2 bg-slate-900 text-white rounded" id="reset-project-form">
+              Nouveau projet
+            </button>
+          </div>
+          <div class="bg-white rounded-lg shadow p-4">
+            <form id="project-form" class="grid gap-4 md:grid-cols-3">
+              <input type="hidden" name="docId" />
+              <label class="text-sm">
+                Nom du projet
+                <input name="projectName" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Code projet
+                <input name="projectCode" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Commune
+                <select name="communeId" class="mt-1 w-full border rounded p-2" required></select>
+              </label>
+              <label class="text-sm">
+                Type d'intervention
+                <input name="projectType" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Budget initial TND
+                <input type="number" step="0.01" name="budgetInitial_TND" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Budget initial EUR
+                <input type="number" step="0.01" name="budgetInitial_EUR" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Avancement financier (%)
+                <input type="number" step="0.1" name="avancementFinancier" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Avancement physique (%)
+                <input type="number" step="0.1" name="avancementPhysique" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Statut
+                <input name="statut" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <div class="md:col-span-3 text-right">
+                <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+          <div class="overflow-x-auto bg-white rounded-lg shadow">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="py-2 px-2">Nom</th>
+                  <th class="py-2 px-2">Code</th>
+                  <th class="py-2 px-2">Commune</th>
+                  <th class="py-2 px-2">Budget EUR</th>
+                  <th class="py-2 px-2">Avancement Fin.</th>
+                  <th class="py-2 px-2">Avancement Phys.</th>
+                  <th class="py-2 px-2">Statut</th>
+                  <th class="py-2 px-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="projects-table" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-assets" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Gestion des actifs</h2>
+            <button class="px-4 py-2 bg-slate-900 text-white rounded" id="reset-asset-form">
+              Nouvel actif
+            </button>
+          </div>
+          <div class="bg-white rounded-lg shadow p-4">
+            <form id="asset-form" class="grid gap-4 md:grid-cols-3">
+              <input type="hidden" name="docId" />
+              <label class="text-sm">
+                Marché
+                <select name="marketId" class="mt-1 w-full border rounded p-2" required></select>
+              </label>
+              <label class="text-sm">
+                Commune
+                <select name="communeId" class="mt-1 w-full border rounded p-2" required></select>
+              </label>
+              <label class="text-sm">
+                Description
+                <input name="description" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Montant TND TTC
+                <input type="number" step="0.01" name="montant_TND_TTC" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                Statut
+                <input name="statut" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <div class="md:col-span-3 text-right">
+                <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+          <div class="overflow-x-auto bg-white rounded-lg shadow">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="py-2 px-2">Marché</th>
+                  <th class="py-2 px-2">Commune</th>
+                  <th class="py-2 px-2">Description</th>
+                  <th class="py-2 px-2">Montant TND</th>
+                  <th class="py-2 px-2">Statut</th>
+                  <th class="py-2 px-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="assets-table" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-consultants" class="view-section space-y-6 hidden">
+          <div class="flex items-center justify-between">
+            <h2 class="text-2xl font-semibold">Paiements consultants</h2>
+            <button class="px-4 py-2 bg-slate-900 text-white rounded" id="reset-consultant-form">
+              Nouveau paiement
+            </button>
+          </div>
+          <div class="bg-white rounded-lg shadow p-4">
+            <form id="consultant-form" class="grid gap-4 md:grid-cols-3">
+              <input type="hidden" name="docId" />
+              <label class="text-sm">
+                Facture N°
+                <input name="factureNum" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Période
+                <input name="periode" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Date de paiement
+                <input type="date" name="datePaiement" class="mt-1 w-full border rounded p-2" required />
+              </label>
+              <label class="text-sm">
+                Montant EUR HT
+                <input type="number" step="0.01" name="montant_EUR_HT" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <label class="text-sm">
+                TVA EUR
+                <input type="number" step="0.01" name="TVA_EUR" class="mt-1 w-full border rounded p-2" />
+              </label>
+              <div class="md:col-span-3 text-right">
+                <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+          <div class="overflow-x-auto bg-white rounded-lg shadow">
+            <table class="min-w-full text-sm">
+              <thead class="bg-slate-50 text-slate-600">
+                <tr>
+                  <th class="py-2 px-2">Facture</th>
+                  <th class="py-2 px-2">Période</th>
+                  <th class="py-2 px-2">Date</th>
+                  <th class="py-2 px-2">Montant HT</th>
+                  <th class="py-2 px-2">TVA</th>
+                  <th class="py-2 px-2">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="consultant-table" class="divide-y"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-databases" class="view-section space-y-10 hidden">
+          <div>
+            <div class="flex items-center justify-between">
+              <h2 class="text-2xl font-semibold">Base Géographique (Locations)</h2>
+              <button class="px-4 py-2 bg-slate-900 text-white rounded" id="reset-location-form">
+                Nouvelle localisation
+              </button>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 mt-4">
+              <form id="location-form" class="grid gap-4 md:grid-cols-3">
+                <input type="hidden" name="docId" />
+                <label class="text-sm">
+                  Gouvernorat
+                  <input name="gouvernorat" class="mt-1 w-full border rounded p-2" required />
+                </label>
+                <label class="text-sm">
+                  Commune
+                  <input name="commune" class="mt-1 w-full border rounded p-2" required />
+                </label>
+                <label class="text-sm">
+                  pCode
+                  <input name="pCode" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <label class="text-sm">
+                  Latitude
+                  <input type="number" step="0.000001" name="latitude" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <label class="text-sm">
+                  Longitude
+                  <input type="number" step="0.000001" name="longitude" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <div class="md:col-span-3 text-right">
+                  <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                    Enregistrer
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-lg shadow mt-4">
+              <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="py-2 px-2">Gouvernorat</th>
+                    <th class="py-2 px-2">Commune</th>
+                    <th class="py-2 px-2">pCode</th>
+                    <th class="py-2 px-2">Coordonnées</th>
+                    <th class="py-2 px-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="locations-table" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between">
+              <h2 class="text-2xl font-semibold">Base Prix</h2>
+              <button class="px-4 py-2 bg-slate-900 text-white rounded" id="reset-price-form">
+                Nouvelle référence
+              </button>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4 mt-4">
+              <form id="price-form" class="grid gap-4 md:grid-cols-3">
+                <input type="hidden" name="docId" />
+                <label class="text-sm">
+                  Catégorie
+                  <input name="categorie" class="mt-1 w-full border rounded p-2" required />
+                </label>
+                <label class="text-sm">
+                  Item
+                  <input name="item" class="mt-1 w-full border rounded p-2" required />
+                </label>
+                <label class="text-sm">
+                  Unité
+                  <input name="unite" class="mt-1 w-full border rounded p-2" required />
+                </label>
+                <label class="text-sm">
+                  Prix unitaire TND
+                  <input type="number" step="0.01" name="prixUnitaire_TND" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <label class="text-sm">
+                  Date d'observation
+                  <input type="date" name="dateObservation" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <label class="text-sm">
+                  Source
+                  <input name="source" class="mt-1 w-full border rounded p-2" />
+                </label>
+                <div class="md:col-span-3 text-right">
+                  <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+                    Enregistrer
+                  </button>
+                </div>
+              </form>
+            </div>
+            <div class="overflow-x-auto bg-white rounded-lg shadow mt-4">
+              <table class="min-w-full text-sm">
+                <thead class="bg-slate-50 text-slate-600">
+                  <tr>
+                    <th class="py-2 px-2">Catégorie</th>
+                    <th class="py-2 px-2">Item</th>
+                    <th class="py-2 px-2">Unité</th>
+                    <th class="py-2 px-2">Prix TND</th>
+                    <th class="py-2 px-2">Date</th>
+                    <th class="py-2 px-2">Source</th>
+                    <th class="py-2 px-2">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="price-table" class="divide-y"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="plan-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-30">
+      <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl p-6 overflow-y-auto max-h-[90vh]">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-xl font-semibold">Ajouter / modifier un marché</h3>
+          <button class="text-slate-500 hover:text-slate-900" data-close-modal="plan-modal">✕</button>
+        </div>
+        <form id="plan-form" class="grid gap-4 md:grid-cols-2">
+          <input type="hidden" name="docId" />
+          <label class="text-sm">
+            Projet
+            <select name="projectId" class="mt-1 w-full border rounded p-2" required></select>
+          </label>
+          <label class="text-sm">
+            Type (T/F/C)
+            <select name="type" class="mt-1 w-full border rounded p-2" required>
+              <option value="T">Travaux</option>
+              <option value="F">Fournitures</option>
+              <option value="C">Consultants</option>
+            </select>
+          </label>
+          <label class="text-sm md:col-span-2">
+            Description
+            <textarea name="description" class="mt-1 w-full border rounded p-2" rows="2" required></textarea>
+          </label>
+          <label class="text-sm">
+            Montant estimé EUR
+            <input type="number" step="0.01" name="montantEstime_EUR" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Montant estimé TND
+            <input type="number" step="0.01" name="montantEstime_TND" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Source de financement
+            <input name="sourceFinancement" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Procédure de passation
+            <input name="procedurePassation" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Nombre d'étapes (1 ou 2)
+            <input type="number" name="etapes" min="1" max="2" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Examen KfW
+            <select name="examenKfW" class="mt-1 w-full border rounded p-2">
+              <option value="">n/a</option>
+              <option value="EC">Examen complet (EC)</option>
+              <option value="ES">Examen simplifié (ES)</option>
+            </select>
+          </label>
+          <label class="text-sm">
+            Risque ESHS
+            <select name="risqueESHS" class="mt-1 w-full border rounded p-2">
+              <option value="n/a">n/a</option>
+              <option value="B">Bas</option>
+              <option value="M">Moyen</option>
+              <option value="E">Élevé</option>
+            </select>
+          </label>
+          <label class="text-sm">
+            Lancement prévu
+            <input type="date" name="dateLancement_prevue" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Attribution prévue
+            <input type="date" name="dateAttribution_prevue" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Achèvement prévu
+            <input type="date" name="dateAchevement_prevue" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Taux pénalité journalier
+            <input type="number" step="0.0001" name="tauxPenaliteJournalier" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Plafond pénalité
+            <input type="number" step="0.01" name="plafondPenalite" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <div class="md:col-span-2 text-right space-x-2">
+            <button type="button" class="px-4 py-2 bg-slate-200 rounded" data-close-modal="plan-modal">
+              Annuler
+            </button>
+            <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+              Enregistrer
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="real-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-30">
+      <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-xl font-semibold">Mettre à jour la partie réelle</h3>
+          <button class="text-slate-500 hover:text-slate-900" data-close-modal="real-modal">✕</button>
+        </div>
+        <form id="real-form" class="grid gap-4 md:grid-cols-2">
+          <input type="hidden" name="docId" />
+          <label class="text-sm">
+            Lancement réel
+            <input type="date" name="dateLancement_reelle" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Attribution réelle
+            <input type="date" name="dateAttribution_reelle" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Achèvement réel
+            <input type="date" name="dateAchevement_reelle" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <label class="text-sm">
+            Date de réception finale
+            <input type="date" name="dateReceptionFinale" class="mt-1 w-full border rounded p-2" />
+          </label>
+          <div class="md:col-span-2 text-right space-x-2">
+            <button type="button" class="px-4 py-2 bg-slate-200 rounded" data-close-modal="real-modal">
+              Annuler
+            </button>
+            <button type="submit" class="px-4 py-2 bg-emerald-600 text-white rounded">
+              Mettre à jour
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signInAnonymously,
+        signInWithCustomToken,
+      } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        doc,
+        addDoc,
+        setDoc,
+        updateDoc,
+        deleteDoc,
+        onSnapshot,
+        Timestamp,
+        query,
+        orderBy,
+      } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "",
+        authDomain: "",
+        projectId: "",
+        storageBucket: "",
+        messagingSenderId: "",
+        appId: "",
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      const defaultBudgetLines = {
+        Investissements: { initialEUR: 0, updatedEUR: 0 },
+        Accompagnement: { initialEUR: 0, updatedEUR: 0 },
+        Audit: { initialEUR: 0, updatedEUR: 0 },
+        "Imprévus": { initialEUR: 0, updatedEUR: 0 },
+      };
+
+      const state = {
+        user: null,
+        currency: "EUR",
+        config: null,
+        budgetLines: structuredClone(defaultBudgetLines),
+        procurementPlans: [],
+        disbursements: [],
+        projects: [],
+        locations: [],
+        assets: [],
+        consultantPayments: [],
+        priceDatabase: [],
+        marketDisbursementTotals: {},
+        charts: { progress: null, disbursement: null },
+        map: null,
+        mapMarkers: [],
+      };
+
+      const dateFormatter = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
+
+      const navButtons = document.querySelectorAll("[data-nav]");
+      const sections = document.querySelectorAll(".view-section");
+      navButtons.forEach((btn) => {
+        btn.addEventListener("click", () => switchView(btn.dataset.nav));
+      });
+      function switchView(id) {
+        sections.forEach((section) => {
+          section.classList.toggle("hidden", section.id !== id);
+        });
+        navButtons.forEach((btn) => {
+          btn.classList.toggle("bg-slate-800", btn.dataset.nav === id);
+        });
+      }
+      switchView("view-dashboard");
+
+      const authStatusEl = document.getElementById("auth-status");
+      async function ensureAuth() {
+        if (window.__initial_auth_token) {
+          await signInWithCustomToken(auth, window.__initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      }
+
+      onAuthStateChanged(auth, (user) => {
+        state.user = user;
+        authStatusEl.textContent = user ? "Connecté" : "Déconnecté";
+        if (user) {
+          initRealtimeListeners();
+        }
+      });
+
+      ensureAuth().catch((error) => {
+        console.error("Authentication error", error);
+        authStatusEl.textContent = "Erreur auth";
+      });
+
+      function initRealtimeListeners() {
+        onSnapshot(doc(db, "config", "app_settings"), (snap) => {
+          state.config = snap.exists() ? snap.data() : {};
+          const storedBudget = state.config?.budgetLines || {};
+          state.budgetLines = { ...structuredClone(defaultBudgetLines) };
+          Object.keys(storedBudget).forEach((key) => {
+            state.budgetLines[key] = { ...state.budgetLines[key], ...storedBudget[key] };
+          });
+          renderBudgetTable();
+          renderDashboard();
+        });
+
+        onSnapshot(collection(db, "projects"), (snapshot) => {
+          state.projects = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderProjectsTable();
+          renderDashboard();
+          populateProjectOptions();
+        });
+
+        onSnapshot(collection(db, "locations"), (snapshot) => {
+          state.locations = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderLocationsTable();
+          populateLocationOptions();
+          renderDashboard();
+        });
+
+        onSnapshot(collection(db, "procurement_plans"), (snapshot) => {
+          state.procurementPlans = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderProcurementTable();
+          renderDashboard();
+          populateMarketOptions();
+        });
+
+        onSnapshot(query(collection(db, "disbursements"), orderBy("dateVersement", "asc")), (snapshot) => {
+          state.disbursements = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          updateDisbursementAggregates();
+          renderDisbursementTable();
+          renderDashboard();
+          renderBudgetTable();
+        });
+
+        onSnapshot(collection(db, "assets"), (snapshot) => {
+          state.assets = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderAssetsTable();
+        });
+
+        onSnapshot(collection(db, "consultant_payments"), (snapshot) => {
+          state.consultantPayments = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderConsultantTable();
+        });
+
+        onSnapshot(collection(db, "price_database"), (snapshot) => {
+          state.priceDatabase = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+          renderPriceTable();
+        });
+      }
+
+      function formatCurrency(value, currency = state.currency) {
+        const number = Number(value || 0);
+        const formatter = new Intl.NumberFormat("fr-FR", {
+          style: "currency",
+          currency,
+          minimumFractionDigits: 2,
+        });
+        return formatter.format(number);
+      }
+
+      function toTimestamp(value) {
+        return value ? Timestamp.fromDate(new Date(value)) : null;
+      }
+
+      function timestampToInput(ts) {
+        if (!ts) return "";
+        const date = ts.toDate ? ts.toDate() : new Date(ts);
+        return date.toISOString().split("T")[0];
+      }
+
+      function humanDate(ts) {
+        if (!ts) return "-";
+        const date = ts.toDate ? ts.toDate() : new Date(ts);
+        return dateFormatter.format(date);
+      }
+
+      function calcDayDiff(actual, planned) {
+        if (!actual || !planned) return null;
+        const diffMs = actual.toDate() - planned.toDate();
+        return Math.round(diffMs / (1000 * 60 * 60 * 24));
+      }
+
+      function getExchangeRate() {
+        return state.config?.defaultExchangeRate_EUR_TND || 3.2;
+      }
+
+      function convertAmount(value, toCurrency) {
+        const num = Number(value || 0);
+        if (toCurrency === "EUR") return num;
+        if (toCurrency === "TND") return num * getExchangeRate();
+        return num;
+      }
+
+      function parseNumber(value) {
+        const num = parseFloat(value);
+        return Number.isFinite(num) ? num : 0;
+      }
+
+      function resetForm(form) {
+        form.reset();
+        const docInput = form.querySelector("input[name=docId]");
+        if (docInput) docInput.value = "";
+      }
+
+      function collectFormData(form) {
+        return Object.fromEntries(new FormData(form).entries());
+      }
+
+      function updateDisbursementAggregates() {
+        const totals = {};
+        state.disbursements.forEach((d) => {
+          if (!totals[d.marketId]) totals[d.marketId] = { EUR: 0, TND: 0 };
+          totals[d.marketId].EUR += Number(d.montant_EUR || 0);
+          totals[d.marketId].TND += Number(d.montant_TND || 0);
+        });
+        state.marketDisbursementTotals = totals;
+        syncProcurementRealAmounts();
+      }
+
+      async function syncProcurementRealAmounts() {
+        const updates = state.procurementPlans.map(async (plan) => {
+          const totals = state.marketDisbursementTotals[plan.id];
+          if (!totals) return;
+          const needsUpdate =
+            Math.abs((plan.montantReel_EUR || 0) - totals.EUR) > 0.01 ||
+            Math.abs((plan.montantReel_TND || 0) - totals.TND) > 0.01;
+          if (needsUpdate) {
+            await updateDoc(doc(db, "procurement_plans", plan.id), {
+              montantReel_EUR: totals.EUR,
+              montantReel_TND: totals.TND,
+            });
+          }
+        });
+        await Promise.all(updates);
+      }
+
+      function populateProjectOptions() {
+        const selects = document.querySelectorAll('select[name="projectId"]');
+        selects.forEach((select) => {
+          const current = select.value;
+          select.innerHTML = '<option value="">Sélectionner</option>';
+          state.projects.forEach((project) => {
+            const option = document.createElement("option");
+            option.value = project.id;
+            option.textContent = `${project.projectName || "Sans nom"}`;
+            select.appendChild(option);
+          });
+          select.value = current;
+        });
+      }
+
+      function populateMarketOptions() {
+        const selects = document.querySelectorAll('select[name="marketId"]');
+        selects.forEach((select) => {
+          const current = select.value;
+          select.innerHTML = '<option value="">Sélectionner</option>';
+          state.procurementPlans.forEach((market) => {
+            const option = document.createElement("option");
+            option.value = market.id;
+            option.textContent = market.description || market.id;
+            select.appendChild(option);
+          });
+          select.value = current;
+        });
+      }
+
+      function populateLocationOptions() {
+        const selects = document.querySelectorAll('select[name="communeId"]');
+        selects.forEach((select) => {
+          const current = select.value;
+          select.innerHTML = '<option value="">Sélectionner</option>';
+          state.locations.forEach((loc) => {
+            const option = document.createElement("option");
+            option.value = loc.id;
+            option.textContent = `${loc.commune || ""} (${loc.gouvernorat || ""})`;
+            select.appendChild(option);
+          });
+          select.value = current;
+        });
+      }
+
+      function renderDashboard() {
+        renderKPIs();
+        renderCharts();
+        renderMap();
+        renderAlerts();
+      }
+
+      function renderKPIs() {
+        const totalBudgetActualEUR = Object.values(state.budgetLines).reduce(
+          (sum, line) => sum + Number(line.updatedEUR || 0),
+          0
+        );
+        const totalDisbEUR = state.disbursements.reduce(
+          (sum, d) => sum + Number(d.montant_EUR || 0),
+          0
+        );
+        const disbRate = totalBudgetActualEUR
+          ? ((totalDisbEUR / totalBudgetActualEUR) * 100).toFixed(1)
+          : 0;
+
+        const delayedProjects = state.procurementPlans.filter((plan) => {
+          if (!plan.dateAchevement_reelle || !plan.dateAchevement_prevue) return false;
+          return plan.dateAchevement_reelle.toDate() > plan.dateAchevement_prevue.toDate();
+        }).length;
+
+        const totalPenalties = state.procurementPlans.reduce(
+          (sum, plan) => sum + Number(plan.penaliteCalculee_EUR || 0),
+          0
+        );
+
+        document.getElementById("kpi-disbursement-rate").textContent = `${disbRate}%`;
+        document.getElementById("kpi-delayed-projects").textContent = delayedProjects;
+        document.getElementById("kpi-total-penalties").textContent = formatCurrency(totalPenalties, "EUR");
+      }
+
+      function renderCharts() {
+        const ctxProgress = document.getElementById("progress-chart");
+        const ctxDisb = document.getElementById("disbursement-chart");
+        const labels = state.projects.map((p) => p.projectName || p.id);
+        const dataFin = state.projects.map((p) => Number(p.avancementFinancier || 0));
+        const dataPhys = state.projects.map((p) => Number(p.avancementPhysique || 0));
+        const disbLabels = [];
+        const disbData = [];
+        let cumulative = 0;
+        state.disbursements.forEach((d) => {
+          cumulative += Number(d.montant_EUR || 0);
+          disbLabels.push(humanDate(d.dateVersement));
+          disbData.push(cumulative);
+        });
+
+        if (!state.charts.progress) {
+          state.charts.progress = new Chart(ctxProgress, {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: "Avancement financier (%)",
+                  data: dataFin,
+                  backgroundColor: "#1d4ed8",
+                },
+                {
+                  label: "Avancement physique (%)",
+                  data: dataPhys,
+                  backgroundColor: "#f97316",
+                },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+        } else {
+          state.charts.progress.data.labels = labels;
+          state.charts.progress.data.datasets[0].data = dataFin;
+          state.charts.progress.data.datasets[1].data = dataPhys;
+          state.charts.progress.update();
+        }
+
+        if (!state.charts.disbursement) {
+          state.charts.disbursement = new Chart(ctxDisb, {
+            type: "line",
+            data: {
+              labels: disbLabels,
+              datasets: [
+                {
+                  label: "Décaissements cumulés (EUR)",
+                  data: disbData,
+                  borderColor: "#059669",
+                  fill: false,
+                },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false },
+          });
+        } else {
+          state.charts.disbursement.data.labels = disbLabels;
+          state.charts.disbursement.data.datasets[0].data = disbData;
+          state.charts.disbursement.update();
+        }
+      }
+
+      function renderMap() {
+        const mapContainer = document.getElementById("projects-map");
+        if (!mapContainer) return;
+        if (!state.map) {
+          state.map = L.map("projects-map").setView([34.8, 9.5], 6);
+          L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: "© OpenStreetMap",
+          }).addTo(state.map);
+        }
+        state.mapMarkers.forEach((marker) => marker.remove());
+        state.mapMarkers = [];
+        state.projects.forEach((project) => {
+          const location = state.locations.find((loc) => loc.id === project.communeId);
+          if (!location || !location.latitude || !location.longitude) return;
+          const marker = L.marker([location.latitude, location.longitude]).addTo(state.map);
+          marker.bindPopup(
+            `<div class="text-sm"><strong>${project.projectName || "Projet"}</strong><br/>Statut: ${
+              project.statut || "-"
+            }</div>`
+          );
+          state.mapMarkers.push(marker);
+        });
+      }
+
+      function renderAlerts() {
+        const tbody = document.getElementById("alerts-table");
+        if (!tbody) return;
+        const delays = state.procurementPlans
+          .map((plan) => {
+            const diff = calcDayDiff(plan.dateAchevement_reelle, plan.dateAchevement_prevue);
+            return { plan, diff };
+          })
+          .filter((item) => item.diff && item.diff > 0)
+          .sort((a, b) => b.diff - a.diff)
+          .slice(0, 5);
+        tbody.innerHTML = delays
+          .map((item) => {
+            const project = state.projects.find((p) => p.id === item.plan.projectId);
+            return `<tr>
+              <td class="py-2">${item.plan.description || item.plan.id}</td>
+              <td class="py-2">${project?.projectName || "-"}</td>
+              <td class="py-2 text-right font-semibold text-red-600">${item.diff}</td>
+            </tr>`;
+          })
+          .join("") ||
+          '<tr><td colspan="3" class="py-4 text-center text-slate-400">Aucune alerte</td></tr>';
+      }
+
+      const budgetTableBody = document.getElementById("budget-table-body");
+      const currencyToggleBtn = document.getElementById("currency-toggle");
+      currencyToggleBtn.addEventListener("click", () => {
+        state.currency = state.currency === "EUR" ? "TND" : "EUR";
+        currencyToggleBtn.textContent = state.currency;
+        renderBudgetTable();
+        renderKPIs();
+      });
+
+      document.getElementById("budget-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const inputs = budgetTableBody.querySelectorAll("input[data-line]");
+        inputs.forEach((input) => {
+          const [line, field] = input.dataset.line.split(":");
+          const value = parseNumber(input.value);
+          if (!state.budgetLines[line]) state.budgetLines[line] = { ...defaultBudgetLines[line] };
+          state.budgetLines[line][field] = value;
+        });
+        await setDoc(
+          doc(db, "config", "app_settings"),
+          { budgetLines: state.budgetLines },
+          { merge: true }
+        );
+      });
+
+      function renderBudgetTable() {
+        if (!budgetTableBody) return;
+        const lines = Object.entries(state.budgetLines);
+        const engagedByCat = computeEngagedByCategory();
+        const disbByCat = computeDisbursementByCategory();
+        budgetTableBody.innerHTML = lines
+          .map(([line, values]) => {
+            const engaged = engagedByCat[line] || 0;
+            const disb = disbByCat[line] || 0;
+            const actual = values.updatedEUR || 0;
+            const solde = actual - disb;
+            const rate = actual ? ((disb / actual) * 100).toFixed(1) : 0;
+            const displayCurrency = state.currency;
+            const factor = displayCurrency === "EUR" ? 1 : getExchangeRate();
+            return `<tr>
+              <td class="py-2 font-semibold">${line}</td>
+              <td class="py-2">
+                <input type="number" step="0.01" data-line="${line}:initialEUR" value="${values.initialEUR || 0}" class="w-full border rounded p-1" />
+              </td>
+              <td class="py-2">
+                <input type="number" step="0.01" data-line="${line}:updatedEUR" value="${values.updatedEUR || 0}" class="w-full border rounded p-1" />
+              </td>
+              <td class="py-2">${formatCurrency(engaged * factor, displayCurrency)}</td>
+              <td class="py-2">${formatCurrency(disb * factor, displayCurrency)}</td>
+              <td class="py-2">${formatCurrency(solde * factor, displayCurrency)}</td>
+              <td class="py-2">${rate}%</td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      function computeEngagedByCategory() {
+        const map = { Investissements: 0, Accompagnement: 0, Audit: 0, "Imprévus": 0 };
+        state.procurementPlans.forEach((plan) => {
+          const target =
+            plan.type === "C"
+              ? "Accompagnement"
+              : plan.type === "T" || plan.type === "F"
+              ? "Investissements"
+              : "Imprévus";
+          map[target] += Number(plan.montantEstime_EUR || 0);
+        });
+        return map;
+      }
+
+      function computeDisbursementByCategory() {
+        const map = { Investissements: 0, Accompagnement: 0, Audit: 0, "Imprévus": 0 };
+        state.procurementPlans.forEach((plan) => {
+          const target =
+            plan.type === "C"
+              ? "Accompagnement"
+              : plan.type === "T" || plan.type === "F"
+              ? "Investissements"
+              : "Imprévus";
+          const totals = state.marketDisbursementTotals[plan.id];
+          if (totals) map[target] += totals.EUR;
+        });
+        return map;
+      }
+
+      const planModalEl = document.getElementById("plan-modal");
+      const realModalEl = document.getElementById("real-modal");
+      document.getElementById("open-plan-modal").addEventListener("click", () => {
+        resetForm(document.getElementById("plan-form"));
+        openModal("plan-modal");
+      });
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
+      });
+      [planModalEl, realModalEl].forEach((modal) => {
+        modal.addEventListener("click", (event) => {
+          if (event.target === modal) closeModal(modal.id);
+        });
+      });
+
+      function openModal(id) {
+        const modal = document.getElementById(id);
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+
+      function closeModal(id) {
+        const modal = document.getElementById(id);
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      document.getElementById("plan-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        const data = collectFormData(form);
+        const payload = {
+          projectId: data.projectId,
+          type: data.type,
+          description: data.description,
+          montantEstime_EUR: parseNumber(data.montantEstime_EUR),
+          montantEstime_TND: parseNumber(data.montantEstime_TND),
+          sourceFinancement: data.sourceFinancement,
+          procedurePassation: data.procedurePassation,
+          etapes: parseInt(data.etapes || "0", 10) || null,
+          examenKfW: data.examenKfW,
+          risqueESHS: data.risqueESHS,
+          dateLancement_prevue: toTimestamp(data.dateLancement_prevue),
+          dateAttribution_prevue: toTimestamp(data.dateAttribution_prevue),
+          dateAchevement_prevue: toTimestamp(data.dateAchevement_prevue),
+          tauxPenaliteJournalier: parseNumber(data.tauxPenaliteJournalier),
+          plafondPenalite: parseNumber(data.plafondPenalite),
+        };
+        const docId = data.docId;
+        if (docId) {
+          await updateDoc(doc(db, "procurement_plans", docId), payload);
+        } else {
+          await addDoc(collection(db, "procurement_plans"), payload);
+        }
+        closeModal("plan-modal");
+      });
+
+      document.getElementById("real-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = event.target;
+        const data = collectFormData(form);
+        const payload = {
+          dateLancement_reelle: toTimestamp(data.dateLancement_reelle),
+          dateAttribution_reelle: toTimestamp(data.dateAttribution_reelle),
+          dateAchevement_reelle: toTimestamp(data.dateAchevement_reelle),
+          dateReceptionFinale: toTimestamp(data.dateReceptionFinale),
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "procurement_plans", data.docId), payload);
+          await handlePenalties(data.docId, payload.dateAchevement_reelle);
+        }
+        closeModal("real-modal");
+      });
+
+      async function handlePenalties(planId, newActualDate) {
+        const plan = state.procurementPlans.find((item) => item.id === planId);
+        if (!plan) return;
+        const actual = newActualDate || plan.dateAchevement_reelle;
+        const planned = plan.dateAchevement_prevue;
+        if (!actual || !planned) return;
+        const delayDays = calcDayDiff(actual, planned);
+        if (delayDays <= 0) {
+          await updateDoc(doc(db, "procurement_plans", planId), {
+            penaliteCalculee_EUR: 0,
+            penaliteCalculee_TND: 0,
+            soldeFinal_EUR: plan.montantReel_EUR || 0,
+            soldeFinal_TND: plan.montantReel_TND || 0,
+          });
+          return;
+        }
+        const taux = plan.tauxPenaliteJournalier || 0;
+        const plafond = plan.plafondPenalite || 0;
+        const montantReel = state.marketDisbursementTotals[planId]?.EUR || plan.montantReel_EUR || 0;
+        const penaliteBrute = delayDays * (montantReel * taux);
+        const penalitePlafond = montantReel * plafond;
+        const penaliteCalculee_EUR = Math.min(penaliteBrute, penalitePlafond);
+        const penaliteCalculee_TND = penaliteCalculee_EUR * getExchangeRate();
+        const soldeFinal_EUR = montantReel - penaliteCalculee_EUR;
+        const soldeFinal_TND = soldeFinal_EUR * getExchangeRate();
+        await updateDoc(doc(db, "procurement_plans", planId), {
+          penaliteCalculee_EUR,
+          penaliteCalculee_TND,
+          soldeFinal_EUR,
+          soldeFinal_TND,
+        });
+      }
+
+      function renderProcurementTable() {
+        const tbody = document.getElementById("procurement-table-body");
+        if (!tbody) return;
+        tbody.innerHTML = state.procurementPlans
+          .map((plan) => {
+            const project = state.projects.find((p) => p.id === plan.projectId);
+            const diffLaunch = calcDayDiff(plan.dateLancement_reelle, plan.dateLancement_prevue);
+            const diffAward = calcDayDiff(plan.dateAttribution_reelle, plan.dateAttribution_prevue);
+            const diffClose = calcDayDiff(plan.dateAchevement_reelle, plan.dateAchevement_prevue);
+            const montantReel = state.marketDisbursementTotals[plan.id]?.EUR || plan.montantReel_EUR || 0;
+            const ecartMontant = montantReel - Number(plan.montantEstime_EUR || 0);
+            return `<tr class="odd:bg-white even:bg-slate-50">
+              <td class="p-2">${project?.projectName || "-"}</td>
+              <td class="p-2">${plan.type}</td>
+              <td class="p-2">${plan.description || "-"}</td>
+              <td class="p-2">${plan.procedurePassation || "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(plan.montantEstime_EUR || 0, "EUR")}</td>
+              <td class="p-2 text-right">${formatCurrency(montantReel || 0, "EUR")}</td>
+              <td class="p-2 text-right ${diffLaunch > 0 ? "text-red-600" : ""}">${diffLaunch ?? "-"}</td>
+              <td class="p-2 text-right ${diffAward > 0 ? "text-red-600" : ""}">${diffAward ?? "-"}</td>
+              <td class="p-2 text-right ${diffClose > 0 ? "text-red-600" : ""}">${diffClose ?? "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(ecartMontant, "EUR")}</td>
+              <td class="p-2 text-right">${formatCurrency(plan.penaliteCalculee_EUR || 0, "EUR")}</td>
+              <td class="p-2 text-right">${formatCurrency(plan.soldeFinal_EUR || 0, "EUR")}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-plan="${plan.id}">Prévu</button>
+                <button class="px-2 py-1 bg-sky-100 text-sky-800 rounded text-xs" data-real-plan="${plan.id}">Réel</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-plan="${plan.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("procurement-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editPlan) {
+          const plan = state.procurementPlans.find((item) => item.id === target.dataset.editPlan);
+          if (!plan) return;
+          const form = document.getElementById("plan-form");
+          form.projectId.value = plan.projectId || "";
+          form.type.value = plan.type || "T";
+          form.description.value = plan.description || "";
+          form.montantEstime_EUR.value = plan.montantEstime_EUR || "";
+          form.montantEstime_TND.value = plan.montantEstime_TND || "";
+          form.sourceFinancement.value = plan.sourceFinancement || "";
+          form.procedurePassation.value = plan.procedurePassation || "";
+          form.etapes.value = plan.etapes || "";
+          form.examenKfW.value = plan.examenKfW || "";
+          form.risqueESHS.value = plan.risqueESHS || "n/a";
+          form.dateLancement_prevue.value = timestampToInput(plan.dateLancement_prevue);
+          form.dateAttribution_prevue.value = timestampToInput(plan.dateAttribution_prevue);
+          form.dateAchevement_prevue.value = timestampToInput(plan.dateAchevement_prevue);
+          form.tauxPenaliteJournalier.value = plan.tauxPenaliteJournalier || "";
+          form.plafondPenalite.value = plan.plafondPenalite || "";
+          form.docId.value = plan.id;
+          openModal("plan-modal");
+        }
+        if (target.dataset.realPlan) {
+          const plan = state.procurementPlans.find((item) => item.id === target.dataset.realPlan);
+          if (!plan) return;
+          const form = document.getElementById("real-form");
+          form.docId.value = plan.id;
+          form.dateLancement_reelle.value = timestampToInput(plan.dateLancement_reelle);
+          form.dateAttribution_reelle.value = timestampToInput(plan.dateAttribution_reelle);
+          form.dateAchevement_reelle.value = timestampToInput(plan.dateAchevement_reelle);
+          form.dateReceptionFinale.value = timestampToInput(plan.dateReceptionFinale);
+          openModal("real-modal");
+        }
+        if (target.dataset.deletePlan) {
+          if (confirm("Supprimer ce marché ?")) {
+            await deleteDoc(doc(db, "procurement_plans", target.dataset.deletePlan));
+          }
+        }
+      });
+
+      document.getElementById("reset-disbursement-form").addEventListener("click", () => {
+        resetForm(document.getElementById("disbursement-form"));
+      });
+
+      document.getElementById("disbursement-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          marketId: data.marketId,
+          beneficiaire: data.beneficiaire,
+          dateVersement: toTimestamp(data.dateVersement),
+          montant_EUR: parseNumber(data.montant_EUR),
+          montant_TND: parseNumber(data.montant_TND),
+          tauxChangeApplique: parseNumber(data.tauxChangeApplique),
+          objet: data.objet,
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "disbursements", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "disbursements"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("disbursement-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editDisb) {
+          const record = state.disbursements.find((d) => d.id === target.dataset.editDisb);
+          if (!record) return;
+          const form = document.getElementById("disbursement-form");
+          form.docId.value = record.id;
+          form.marketId.value = record.marketId || "";
+          form.beneficiaire.value = record.beneficiaire || "";
+          form.dateVersement.value = timestampToInput(record.dateVersement);
+          form.montant_EUR.value = record.montant_EUR || "";
+          form.montant_TND.value = record.montant_TND || "";
+          form.tauxChangeApplique.value = record.tauxChangeApplique || "";
+          form.objet.value = record.objet || "";
+        }
+        if (target.dataset.deleteDisb) {
+          if (confirm("Supprimer ce décaissement ?")) {
+            await deleteDoc(doc(db, "disbursements", target.dataset.deleteDisb));
+          }
+        }
+      });
+
+      function renderDisbursementTable() {
+        const tbody = document.getElementById("disbursement-table");
+        tbody.innerHTML = state.disbursements
+          .map((d) => {
+            const market = state.procurementPlans.find((plan) => plan.id === d.marketId);
+            return `<tr>
+              <td class="p-2">${humanDate(d.dateVersement)}</td>
+              <td class="p-2">${market?.description || d.marketId}</td>
+              <td class="p-2">${d.beneficiaire || "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(d.montant_EUR || 0, "EUR")}</td>
+              <td class="p-2 text-right">${formatCurrency(d.montant_TND || 0, "TND")}</td>
+              <td class="p-2">${d.objet || "-"}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-disb="${d.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-disb="${d.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("project-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          projectName: data.projectName,
+          projectCode: data.projectCode,
+          communeId: data.communeId,
+          projectType: data.projectType,
+          budgetInitial_TND: parseNumber(data.budgetInitial_TND),
+          budgetInitial_EUR: parseNumber(data.budgetInitial_EUR),
+          avancementFinancier: parseNumber(data.avancementFinancier),
+          avancementPhysique: parseNumber(data.avancementPhysique),
+          statut: data.statut,
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "projects", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "projects"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("projects-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editProject) {
+          const record = state.projects.find((p) => p.id === target.dataset.editProject);
+          if (!record) return;
+          const form = document.getElementById("project-form");
+          form.docId.value = record.id;
+          form.projectName.value = record.projectName || "";
+          form.projectCode.value = record.projectCode || "";
+          form.communeId.value = record.communeId || "";
+          form.projectType.value = record.projectType || "";
+          form.budgetInitial_TND.value = record.budgetInitial_TND || "";
+          form.budgetInitial_EUR.value = record.budgetInitial_EUR || "";
+          form.avancementFinancier.value = record.avancementFinancier || "";
+          form.avancementPhysique.value = record.avancementPhysique || "";
+          form.statut.value = record.statut || "";
+        }
+        if (target.dataset.deleteProject) {
+          if (confirm("Supprimer ce projet ?")) {
+            await deleteDoc(doc(db, "projects", target.dataset.deleteProject));
+          }
+        }
+      });
+
+      document.getElementById("reset-project-form").addEventListener("click", () => {
+        resetForm(document.getElementById("project-form"));
+      });
+
+      function renderProjectsTable() {
+        const tbody = document.getElementById("projects-table");
+        if (!tbody) return;
+        tbody.innerHTML = state.projects
+          .map((p) => {
+            const commune = state.locations.find((loc) => loc.id === p.communeId);
+            return `<tr>
+              <td class="p-2">${p.projectName || "-"}</td>
+              <td class="p-2">${p.projectCode || "-"}</td>
+              <td class="p-2">${commune ? commune.commune : "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(p.budgetInitial_EUR || 0, "EUR")}</td>
+              <td class="p-2">${p.avancementFinancier || 0}%</td>
+              <td class="p-2">${p.avancementPhysique || 0}%</td>
+              <td class="p-2">${p.statut || "-"}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-project="${p.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-project="${p.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("asset-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          marketId: data.marketId,
+          communeId: data.communeId,
+          description: data.description,
+          montant_TND_TTC: parseNumber(data.montant_TND_TTC),
+          statut: data.statut,
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "assets", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "assets"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("assets-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editAsset) {
+          const record = state.assets.find((a) => a.id === target.dataset.editAsset);
+          if (!record) return;
+          const form = document.getElementById("asset-form");
+          form.docId.value = record.id;
+          form.marketId.value = record.marketId || "";
+          form.communeId.value = record.communeId || "";
+          form.description.value = record.description || "";
+          form.montant_TND_TTC.value = record.montant_TND_TTC || "";
+          form.statut.value = record.statut || "";
+        }
+        if (target.dataset.deleteAsset) {
+          if (confirm("Supprimer cet actif ?")) {
+            await deleteDoc(doc(db, "assets", target.dataset.deleteAsset));
+          }
+        }
+      });
+
+      document.getElementById("reset-asset-form").addEventListener("click", () => {
+        resetForm(document.getElementById("asset-form"));
+      });
+
+      function renderAssetsTable() {
+        const tbody = document.getElementById("assets-table");
+        if (!tbody) return;
+        tbody.innerHTML = state.assets
+          .map((asset) => {
+            const market = state.procurementPlans.find((plan) => plan.id === asset.marketId);
+            const commune = state.locations.find((loc) => loc.id === asset.communeId);
+            return `<tr>
+              <td class="p-2">${market?.description || asset.marketId}</td>
+              <td class="p-2">${commune?.commune || "-"}</td>
+              <td class="p-2">${asset.description || "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(asset.montant_TND_TTC || 0, "TND")}</td>
+              <td class="p-2">${asset.statut || "-"}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-asset="${asset.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-asset="${asset.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("consultant-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          factureNum: data.factureNum,
+          periode: data.periode,
+          datePaiement: toTimestamp(data.datePaiement),
+          montant_EUR_HT: parseNumber(data.montant_EUR_HT),
+          TVA_EUR: parseNumber(data.TVA_EUR),
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "consultant_payments", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "consultant_payments"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("consultant-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editConsultant) {
+          const record = state.consultantPayments.find((c) => c.id === target.dataset.editConsultant);
+          if (!record) return;
+          const form = document.getElementById("consultant-form");
+          form.docId.value = record.id;
+          form.factureNum.value = record.factureNum || "";
+          form.periode.value = record.periode || "";
+          form.datePaiement.value = timestampToInput(record.datePaiement);
+          form.montant_EUR_HT.value = record.montant_EUR_HT || "";
+          form.TVA_EUR.value = record.TVA_EUR || "";
+        }
+        if (target.dataset.deleteConsultant) {
+          if (confirm("Supprimer ce paiement ?")) {
+            await deleteDoc(doc(db, "consultant_payments", target.dataset.deleteConsultant));
+          }
+        }
+      });
+
+      document.getElementById("reset-consultant-form").addEventListener("click", () => {
+        resetForm(document.getElementById("consultant-form"));
+      });
+
+      function renderConsultantTable() {
+        const tbody = document.getElementById("consultant-table");
+        tbody.innerHTML = state.consultantPayments
+          .map((payment) => {
+            return `<tr>
+              <td class="p-2">${payment.factureNum || "-"}</td>
+              <td class="p-2">${payment.periode || "-"}</td>
+              <td class="p-2">${humanDate(payment.datePaiement)}</td>
+              <td class="p-2 text-right">${formatCurrency(payment.montant_EUR_HT || 0, "EUR")}</td>
+              <td class="p-2 text-right">${formatCurrency(payment.TVA_EUR || 0, "EUR")}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-consultant="${payment.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-consultant="${payment.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("location-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          gouvernorat: data.gouvernorat,
+          commune: data.commune,
+          pCode: data.pCode,
+          latitude: parseNumber(data.latitude),
+          longitude: parseNumber(data.longitude),
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "locations", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "locations"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("locations-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editLocation) {
+          const record = state.locations.find((loc) => loc.id === target.dataset.editLocation);
+          if (!record) return;
+          const form = document.getElementById("location-form");
+          form.docId.value = record.id;
+          form.gouvernorat.value = record.gouvernorat || "";
+          form.commune.value = record.commune || "";
+          form.pCode.value = record.pCode || "";
+          form.latitude.value = record.latitude || "";
+          form.longitude.value = record.longitude || "";
+        }
+        if (target.dataset.deleteLocation) {
+          if (confirm("Supprimer cette localisation ?")) {
+            await deleteDoc(doc(db, "locations", target.dataset.deleteLocation));
+          }
+        }
+      });
+
+      document.getElementById("reset-location-form").addEventListener("click", () => {
+        resetForm(document.getElementById("location-form"));
+      });
+
+      function renderLocationsTable() {
+        const tbody = document.getElementById("locations-table");
+        if (!tbody) return;
+        tbody.innerHTML = state.locations
+          .map((loc) => {
+            return `<tr>
+              <td class="p-2">${loc.gouvernorat || "-"}</td>
+              <td class="p-2">${loc.commune || "-"}</td>
+              <td class="p-2">${loc.pCode || "-"}</td>
+              <td class="p-2">${loc.latitude || "-"}, ${loc.longitude || "-"}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-location="${loc.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-location="${loc.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      document.getElementById("price-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const data = collectFormData(event.target);
+        const payload = {
+          categorie: data.categorie,
+          item: data.item,
+          unite: data.unite,
+          prixUnitaire_TND: parseNumber(data.prixUnitaire_TND),
+          dateObservation: toTimestamp(data.dateObservation),
+          source: data.source,
+        };
+        if (data.docId) {
+          await updateDoc(doc(db, "price_database", data.docId), payload);
+        } else {
+          await addDoc(collection(db, "price_database"), payload);
+        }
+        resetForm(event.target);
+      });
+
+      document.getElementById("price-table").addEventListener("click", async (event) => {
+        const target = event.target;
+        if (target.dataset.editPrice) {
+          const record = state.priceDatabase.find((p) => p.id === target.dataset.editPrice);
+          if (!record) return;
+          const form = document.getElementById("price-form");
+          form.docId.value = record.id;
+          form.categorie.value = record.categorie || "";
+          form.item.value = record.item || "";
+          form.unite.value = record.unite || "";
+          form.prixUnitaire_TND.value = record.prixUnitaire_TND || "";
+          form.dateObservation.value = timestampToInput(record.dateObservation);
+          form.source.value = record.source || "";
+        }
+        if (target.dataset.deletePrice) {
+          if (confirm("Supprimer cette référence ?")) {
+            await deleteDoc(doc(db, "price_database", target.dataset.deletePrice));
+          }
+        }
+      });
+
+      document.getElementById("reset-price-form").addEventListener("click", () => {
+        resetForm(document.getElementById("price-form"));
+      });
+
+      function renderPriceTable() {
+        const tbody = document.getElementById("price-table");
+        if (!tbody) return;
+        tbody.innerHTML = state.priceDatabase
+          .map((entry) => {
+            return `<tr>
+              <td class="p-2">${entry.categorie || "-"}</td>
+              <td class="p-2">${entry.item || "-"}</td>
+              <td class="p-2">${entry.unite || "-"}</td>
+              <td class="p-2 text-right">${formatCurrency(entry.prixUnitaire_TND || 0, "TND")}</td>
+              <td class="p-2">${humanDate(entry.dateObservation)}</td>
+              <td class="p-2">${entry.source || "-"}</td>
+              <td class="p-2 space-x-1">
+                <button class="px-2 py-1 bg-emerald-100 text-emerald-800 rounded text-xs" data-edit-price="${entry.id}">Éditer</button>
+                <button class="px-2 py-1 bg-rose-100 text-rose-800 rounded text-xs" data-delete-price="${entry.id}">Suppr.</button>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      renderBudgetTable();
+      renderDashboard();
+    </script>
   </body>
 </html>
