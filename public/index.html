@@ -781,7 +781,8 @@
           const storedBudget = state.config?.budgetLines || {};
           state.budgetLines = { ...structuredClone(defaultBudgetLines) };
           Object.keys(storedBudget).forEach((key) => {
-            state.budgetLines[key] = { ...state.budgetLines[key], ...storedBudget[key] };
+            const existing = state.budgetLines[key] || {};
+            state.budgetLines[key] = { ...existing, ...storedBudget[key] };
           });
           renderBudgetTable();
           renderDashboard();
@@ -1278,11 +1279,12 @@
         if (!actual || !planned) return;
         const delayDays = calcDayDiff(actual, planned);
         if (delayDays <= 0) {
+          const totals = state.marketDisbursementTotals[planId] || {};
           await updateDoc(doc(db, "procurement_plans", planId), {
             penaliteCalculee_EUR: 0,
             penaliteCalculee_TND: 0,
-            soldeFinal_EUR: plan.montantReel_EUR || 0,
-            soldeFinal_TND: plan.montantReel_TND || 0,
+            soldeFinal_EUR: totals.EUR ?? plan.montantReel_EUR ?? 0,
+            soldeFinal_TND: totals.TND ?? plan.montantReel_TND ?? 0,
           });
           return;
         }
